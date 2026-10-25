@@ -13,7 +13,7 @@ use serde::Serialize;
 use std::fmt;
 use thiserror::Error;
 
-/// 错误码 (snake_case, machine-readable, per 错误码表 v1.0 §3 28 条)
+/// 错误码 (snake_case, machine-readable, per 错误码表 v1.0 §3 28 行 / 27 条唯一)
 ///
 /// 真实落地以本枚举 + 错误码表为 single source of truth (per §6.3 实施要求)
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]

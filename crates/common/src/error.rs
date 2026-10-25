@@ -1,7 +1,7 @@
 //! `cats-common::error` — 统一错误类型 + 错误码枚举
 //!
 //! 引用: doc/03-详细设计/接口设计/CATs_接口设计书_v2.0.md §3.5 (统一错误信封)
-//! 引用: doc/05-其他/管理/CATs_错误码表_v1.0.md §3 (28 条 snake_case 错误码枚举)
+//! 引用: doc/05-其他/管理/CATs_错误码表_v1.0.md §3 (28 行 / 27 条唯一 snake_case 错误码枚举)
 //! 引用: proto/cats/v1/common.proto (ErrorCode enum)
 //! 引用: api/openapi/cats-openapi-v1.0.1.yaml (ErrorBody 3 字段 schema)
 //!
@@ -29,7 +29,7 @@
 use serde::{Deserialize, Serialize};
 use std::fmt;
 
-/// 错误码枚举 (per 错误码表 v1.0 §3 全部 28 条 snake_case)
+/// 错误码枚举 (per 错误码表 v1.0 §3；口径: 该表列 28 行 / 唯一 27 条)
 ///
 /// 与 `proto/cats/v1/common.proto` `ErrorCode` enum 一致 (per §8.6 v2.0+2 patch 已落地)。
 /// 与 `api/openapi/cats-openapi-v1.0.1.yaml` `components.schemas.ErrorCode` 一致 (per §8.5 v2.0+2 patch 已落地)。
@@ -440,7 +440,7 @@ pub fn cats_error_to_response(e: &CatsError) -> actix_web::HttpResponse {
 }
 
 // =====================================================================
-// 单元测试 (per §3 错误码表 28 条全覆盖 + HTTP 映射)
+// 单元测试 (per §3 错误码表 28 行 / 27 条唯一 + HTTP 映射)
 // =====================================================================
 
 #[cfg(test)]

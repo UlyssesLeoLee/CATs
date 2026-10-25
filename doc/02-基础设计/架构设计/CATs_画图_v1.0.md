@@ -48,7 +48,7 @@
 | 微服务架构设计书 v1.0 | `doc/02-基础设计/架构设计/CATs_微服务架构设计书_v1.0.md` | `2910f3d` | §4.1 8 域 MVP + §4.2 异步事件 + §14 阶段一/二部署 |
 | 接口设计书 v2.0+2 | `doc/03-详细设计/接口设计/CATs_接口设计书_v2.0.md` | `1f3c94d` | §2 拓扑 + §3.5 错误响应 + §6 端到端 |
 | 模块设计书 v2.2 | `doc/03-详细设计/模块设计/CATs_模块设计书_v2.0.md` | `f8ac021` | §4 错误码引用终端 |
-| 错误码表 v1.0 | `doc/05-其他/管理/CATs_错误码表_v1.0.md` | `2146f53` | §3 28 条 + §6.4 4 alertmanager rules |
+| 错误码表 v1.0 | `doc/05-其他/管理/CATs_错误码表_v1.0.md` | `2146f53` | §3 28 行 / 27 条唯一 + §6.4 4 alertmanager rules |
 | 告警规则 v1.0 | `doc/05-其他/可观测性/CATs_告警规则_v1.0.md` | `1d8926d` | §3 4 rules + §4 实施 |
 | Sprint 1 复盘 v1.0 | `doc/05-其他/复盘纪要/CATs_Sprint1_复盘纪要_v1.0.md` | `40ae33a` | W1+W2 12 天复盘 + Sprint 2 范围初稿 |
 
@@ -392,7 +392,7 @@ flowchart TB
 
 ## 6. 错误处理流程图（Error Handling Flow）
 
-> **说明**: REST 端点 4xx/5xx + gRPC error 处理全流程（基于 错误码表 v1.0 §3 28 条 + 告警规则 v1.0 §3 4 rules）
+> **说明**: REST 端点 4xx/5xx + gRPC error 处理全流程（基于 错误码表 v1.0 §3 28 行 / 27 条唯一 + 告警规则 v1.0 §3 4 rules）
 
 ```mermaid
 flowchart TB
@@ -423,7 +423,7 @@ flowchart TB
 
 > **关键设计 (per 错误码表 v1.0 §5 + §6.4 + 告警规则 v1.0 §3)**:
 > - ErrorBody 3 字段 schema (per 接口设计书 v2.0+2 §3.5.1 修正, 跟 Rust impl + 错误码表 §2.1 对齐)
-> - 28 条业务错误码枚举 (per 错误码表 v1.0 §3, OpenAPI v1.0.1 + proto v1.0.1 同步)
+> - 27 条业务错误码枚举（唯一；错误码表 v1.0 §3 列 28 行，`user_inactive` 重复列 1 次） (per 错误码表 v1.0 §3, OpenAPI v1.0.1 + proto v1.0.1 同步)
 > - 4 alertmanager rules (per 错误码表 §6.4, 告警规则 v1.0 §3)
 > - 错误码 v1.0 → v1.1 升版预留 (Sprint 2 起点, per 错误码表 §8.1)
 
