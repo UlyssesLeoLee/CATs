@@ -32,6 +32,13 @@ version: 1
 scope: "crates/*/tests/**/*.rs, crates/*/src/**/*.rs"
 policy: "新增/删除/挪位/字面量改写/未签豁免 五类判定全部 FAIL"
 crates:
+  audit-service:
+    count: 1
+    entries:
+      - file: "crates/audit-service/tests/readyz.rs"
+        line: 137
+        reason: "e2e-needs-real-pg: audit-service 的 /readyz 在 DB 可达时返回 200 —— 需真 PostgreSQL（audit_db，init-databases.sh 已建库）。注意：CI 的 e2e (real PostgreSQL) job 的 run_suite 当前只含 auth/user/project/file/notification 五个服务，尚未含 audit-service，因此本条**登记了但当前没有任何 job 会执行它**；待 CI 接线（run_suite 增 audit-service）后才会真正跑起来"
+        attr_reason: "e2e-needs-real-pg: requires DATABASE_URL + JWT_SECRET (real PG); run with -- --ignored"
   auth-service:
     count: 18
     entries:
