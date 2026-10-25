@@ -8,9 +8,9 @@
 | 项 | 值 |
 | --- | --- |
 | 审计对象 | `deploy/scripts/lint-compose.py`（规则 2–19，共 18 条） |
-| git commit | `c8db04b2e193c953d848b3db54894f312e383182`（分支 `agent/mavis/wbs-selfcheck-20261025`，基点 dev） |
-| 文件 sha256 | `a2af44d4e5d3af8a2a97a042c733ae8247cd9b1f60c804aa9900ab8ff1d3b638`（审计时点本工作树内该文件的 sha256） |
-| 审计时间 | 2026-10-25T03:02:26 |
+| git commit | `fe932c0`（dev；`lint-compose.py` 的 blob = `e3a29edb02a22bd281b480c02095611d7c9e7ac3`）|
+| 文件 sha256 | `809b7055bc2687126256d02c3cf187ed775b78e8335b9fcf18caa58e8686d02f`（**复验时点** dev 上的值；初版审计时点为 `a2af44d4…`，因 T-19 改动 `HEALTHZ_SKIP` 段与期望数量而变化）|
+| 审计时间 | 初版 2026-10-25T03:02:26；**复验 2026-10-25（dev 已并入 T-11/T-12/T-13/T-15/T-16/T-19 后）** |
 | 审计者 | Mavis 接手 agent |
 | 审计方法 | **故障注入**（36 用例：每条规则 1 个反例 + 1 个正例）× **多站点覆盖验证**（9 项）× **扫描器失效注入**（18 项，假绿反证） |
 | 自检脚本 | `deploy/scripts/lint-selfcheck.py`（本次新增，可独立运行） |

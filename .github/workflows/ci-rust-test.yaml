@@ -118,6 +118,14 @@ jobs:
         if: matrix.os == 'ubuntu-latest'
         run: python deploy/scripts/lint-ignored-count.py
 
+      # WBS Sprint 3 车道 C（T-18）: lint-compose.py 自身的规则自证审计。
+      # 对每条规则做故障注入（反例必须被该规则自己的错误特征抓到）+ 多站点覆盖验证
+      # + 扫描器失效注入（假绿反证）。当前有 1 处已知覆盖缺口（规则 5 只扫一份 envoy），
+      # 故默认不因缺口而失败；要把它也变成硬门禁请加 --strict。
+      - name: Self-audit the compose linter (rule fault injection)
+        if: matrix.os == 'ubuntu-latest'
+        run: python deploy/scripts/lint-selfcheck.py
+
       - name: Cache cargo
         uses: actions/cache@v4
         with:
