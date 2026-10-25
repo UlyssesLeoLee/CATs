@@ -134,17 +134,17 @@ v1.2 排期（2026-10-03）的诚实结论是：**交付物齐备，编译与静
 
 | Sprint 3 ID | 任务名 | 主责任 Lead | 150 任务 ID | 状态 | 完成判据（可复跑实证）|
 |-------------|--------|------------|-----------------|------|---------------------|
-| **T-11** | 错误码双向例外表 + 门禁 | 架构师 Lead | #48 | ⚪ 未启动 | 例外表落地；**任何不在表里的新错误码 CI 即 FAIL**；例外表有过期项检查 |
-| **T-12** | `POST /tasks` 状态码语义统一 | 架构师 Lead | #71 | ⚪ 未启动 | BFF 与 task-service 返回同码；openapi 与实现三方一致（spec 单一来源）|
-| **T-13** | openapi 计数订正 + `/healthz` 前缀判定 | 架构师 Lead | #48 | ⚪ 未启动 | 枚举数 27 vs 文档 28 订正；`/healthz` 前缀有**权威说明**（envoy 是否重写）|
-| **T-14** | 权限矩阵 4-bis / 5 拍板 → ADR | 架构师 Lead + Sponsor | — | 🔴 **待拍板** | ADR 落盘；行级归属与自助路径**一并**决议（v0.4 §4.1u 明示同族）|
-| **T-15** | 零覆盖路由补齐 | QA Lead | #59 | ⚪ 未启动 | worker(3) / report(4) / 6 个边缘服务各 1 /healthz / task 4 条 / audit `/readyz` 全部有请求级用例 |
-| **T-16** | `#[ignore]` 计数门禁 | QA Lead | #62 | ⚪ 未启动 | 门禁读 **ignored 计数**；本地全绿但 ignored 涨 → FAIL（v0.4 §4.1q 同族）|
+| **T-11** | 错误码双向例外表 + 门禁 | 架构师 Lead | #48 | ✅ **已完成** | 例外表落地；**任何不在表里的新错误码 CI 即 FAIL**；例外表有过期项检查 → 实测例外表 31 条（含 v0.4 未记录的 24 条）、自测 3/3、正反向有牙齿 |
+| **T-12** | `POST /tasks` 状态码语义统一 | 架构师 Lead | #71 | ✅ **已完成**（201）| BFF 与 task-service 返回同码；openapi 与实现三方一致 → openapi v1.0.1 + v1.0.0 基线 + BFF + 画图 时序图 四处同改；202 影响面 4 改 5 不改 |
+| **T-13** | openapi 计数订正 + `/healthz` 前缀判定 | 架构师 Lead | #48 | ✅ **已完成** | 枚举数 27 vs 文档 28 订正；`/healthz` 前缀有**权威说明** → 权威口径写在错误码表 §3.1（28 行 / 27 唯一 / 重复项 `user_inactive`）；envoy 两侧配置均无 prefix_rewrite，openapi 改用 path 级 `servers` |
+| **T-14** | 权限矩阵 4-bis / 5 拍板 → ADR | 架构师 Lead + Sponsor | — | 🟢 **已拍板**（§5.1 D-1）；ADR 未启动 | ADR 落盘；行级归属与自助路径**一并**决议（v0.4 §4.1u 明示同族）|
+| **T-15** | 零覆盖路由补齐 | QA Lead | #59 | ✅ **已完成**（部分）| worker(3) / report(4) / 6 个边缘服务各 1 /healthz / task 4 条 / audit `/readyz` → 复核发现 worker/report 两批 2026-10-07 已补；本轮补 audit `/readyz` + 6 边缘服务 `/healthz`（14 本地可跑 + 1 需真 PG）；task 4 条与 translation-core 转为 T-27 / T-26 |
+| **T-16** | `#[ignore]` 计数门禁 | QA Lead | #62 | ✅ **已完成** | 门禁读 **ignored 计数**；本地全绿但 ignored 涨 → FAIL → 实测**属性口径 50 条**（naive grep 的 59 含 9 处注释提及）；新增/删除/挪位/原因改写/未签豁免 五类判定 |
 | **T-17** | k3s readiness 语义修复 | SRE 平台 Lead | — | ⚪ 未启动 | 8+ service 的 readinessProbe 指向**真查依赖**的端点；`/readyz` 全套落地 |
-| **T-18** | 门禁自检（规则 2–19 覆盖面审计）| SRE 平台 Lead | #58 | ⚪ 未启动 | 每条规则**至少命中过一次真实缺陷或证明自己有效**（v0.4 §4.1r 同族）|
-| **T-19** | `m1-s0-smoke` 死用例清理 | Rust Lead | #55 | ⚪ 未启动 | `pub fn config` 的非测试调用者为 0 → 该 crate 归零或接线；`HEALTHZ_SKIP` 同步更新 |
+| **T-18** | 门禁自检（规则 2–19 覆盖面审计）| SRE 平台 Lead | #58 | ✅ **已完成** | 每条规则**至少命中过一次真实缺陷或证明自己有效** → 18/18 自证通过（36 用例）+ 8/8 多站点覆盖验证 + 18 项扫描器失效注入；产出 3 条新工单 T-29 / T-30 |
+| **T-19** | `m1-s0-smoke` 死用例清理 | Rust Lead | #55 | ✅ **已完成** | `pub fn config` 的非测试调用者为 0 → 该 crate 归零或接线；`HEALTHZ_SKIP` 同步更新 → **保留 crate**（它是 OI-3 Rust 1.98 兼容性证据载体），只删死装配；注册点 20 → 19 |
 | **T-20** | DDD Review 6 角色复审 + 5 域 Lead 到位 | PMO Lead | #131 | ⚪ 未启动 | 6 角色对 Sprint 3 全部 commit 评审签字；真人到位率 0% → **≥ 60%** |
-| **T-21** | 错误码表 v1.0.1 → v1.1 升版 | 架构师 Lead | #135 | ⚪ 未启动 | 与 T-11 例外表一致；openapi / proto / 错误响应头四处同步 |
+| **T-21** | 错误码表 v1.0.1 → v1.1 升版 | 架构师 Lead | #135 | 🟡 **部分完成**（计数口径已在 T-13 订正）| 与 T-11 例外表一致；openapi / proto / 错误响应头四处同步 |
 | **T-22** | Kafka K3s 阶段二 | SRE 平台 Lead | #58 | ⚪ 未启动 | StatefulSet 实际部署 + Debezium Connect manifest；与 CI 门禁打通 |
 | **T-23** | T-04 SQL EXPLAIN 实际跑 | DBA Lead | #48 | ⚪ 未启动 | 真实 DDL + PostgreSQL 18.6 部署后复跑 5 核心 query |
 | **T-24** | Sprint 3 复盘 | PMO Lead | #148 #150 | ⚪ 未启动 | 复盘纪要 + 教训条目进 Sprint 4 输入 |
@@ -175,21 +175,25 @@ v1.2 排期（2026-10-03）的诚实结论是：**交付物齐备，编译与静
 
 | WBS 编码 | 任务 | 责任 Lead | Phase | 状态 | commit hash |
 |----------|------|----------|-------|------|------------|
-| DSN.S3.T11 | T-11 错误码双向例外表 + 门禁 | 架构师 Lead | Phase 1 | ⚪ 未启动 | — |
-| DSN.S3.T12 | T-12 `POST /tasks` 状态码语义统一 | 架构师 Lead | Phase 0 | ⚪ 未启动 | — |
-| DSN.S3.T13 | T-13 openapi 计数订正 + `/healthz` 前缀 | 架构师 Lead | Phase 0 | ⚪ 未启动 | — |
-| DSN.S3.T14 | T-14 权限矩阵 4-bis / 5 拍板 → ADR | 架构师 + Sponsor | Phase 0 | 🔴 **待拍板** | — |
-| TST.S3.T15 | T-15 零覆盖路由补齐 | QA Lead | Phase 2 | ⚪ 未启动 | — |
-| TST.S3.T16 | T-16 `#[ignore]` 计数门禁 | QA Lead | Phase 2 | ⚪ 未启动 | — |
-| SRE.S3.T17 | T-17 k3s readiness 语义修复 | SRE 平台 Lead | Phase 3 | ⚪ 未启动 | — |
-| SRE.S3.T18 | T-18 门禁自检（规则 2–19 覆盖面）| SRE 平台 Lead | Phase 2 | ⚪ 未启动 | — |
-| IMP.S3.T19 | T-19 `m1-s0-smoke` 死用例清理 | Rust Lead | Phase 3 | ⚪ 未启动 | — |
-| PMO.S3.T20 | T-20 DDD Review 6 角色复审 + Lead 到位 | PMO Lead | Phase 4 | ⚪ 未启动 | — |
-| DSN.S3.T21 | T-21 错误码表 v1.1 升版 | 架构师 Lead | Phase 1 | ⚪ 未启动 | — |
-| SRE.S3.T22 | T-22 Kafka K3s 阶段二 | SRE 平台 Lead | Phase 3 | ⚪ 未启动 | — |
-| TST.S3.T23 | T-23 T-04 SQL EXPLAIN 实际跑 | DBA Lead | Phase 4 | ⚪ 未启动 | — |
+| DSN.S3.T11 | T-11 错误码双向例外表 + 门禁 | 架构师 Lead | Phase 1 | ✅ **已完成** | `35ac2cc` |
+| DSN.S3.T12 | T-12 `POST /tasks` 状态码语义统一 | 架构师 Lead | Phase 0 | ✅ **已完成**（统一 201）| `90ba2c2` |
+| DSN.S3.T13 | T-13 openapi 计数订正 + `/healthz` 前缀 | 架构师 Lead | Phase 0 | ✅ **已完成**（27 唯一 + path 级 servers）| `e049b0a` |
+| DSN.S3.T14 | T-14 权限矩阵 4-bis / 5 拍板 → ADR | 架构师 + Sponsor | Phase 0 | 🟢 **已拍板**（§5.1 D-1）；ADR 与实施**未启动** | — |
+| TST.S3.T15 | T-15 零覆盖路由补齐 | QA Lead | Phase 2 | ✅ **已完成**（7 文件 / 14 本地可跑 + 1 需真 PG）| `a67d6ec` |
+| TST.S3.T16 | T-16 `#[ignore]` 计数门禁 | QA Lead | Phase 2 | ✅ **已完成**（5 类判定 + 例外须签字）| `096f18b` + `c609463` |
+| SRE.S3.T17 | T-17 k3s readiness 语义修复 | SRE 平台 Lead | Phase 3 | ⚪ 未启动 —— **本轮未排**（SRE Lead 超限，§3）| — |
+| SRE.S3.T18 | T-18 门禁自检（规则 2–19 覆盖面）| SRE 平台 Lead | Phase 2 | ✅ **已完成**（18/18 自证 + 8/8 覆盖 + 失效注入）| `f630f5c` |
+| IMP.S3.T19 | T-19 `m1-s0-smoke` 死用例清理 | Rust Lead | Phase 3 | ✅ **已完成**（保留 crate 的 5 库兼容性职责）| `ea0e588` |
+| PMO.S3.T20 | T-20 DDD Review 6 角色复审 + Lead 到位 | PMO Lead | Phase 4 | ⚪ 未启动 —— 需 6 角色到位 | — |
+| DSN.S3.T21 | T-21 错误码表 v1.1 升版 | 架构师 Lead | Phase 1 | 🟡 **部分完成**（计数口径已在 T-13 订正；v1.1 正式升版未启动）| `e049b0a` |
+| SRE.S3.T22 | T-22 Kafka K3s 阶段二 | SRE 平台 Lead | Phase 3 | ⚪ 未启动 —— **建议顺延 Sprint 4**（§3 瓶颈缓解）| — |
+| TST.S3.T23 | T-23 T-04 SQL EXPLAIN 实际跑 | DBA Lead | Phase 4 | ⚪ 未启动 —— 需真实 PG 18.6 环境 | — |
 | PMO.S3.T24 | T-24 Sprint 3 复盘 | PMO Lead | Phase 4 | ⚪ 未启动 | — |
-| **合计** | — | — | — | **0/14 启动** | — |
+| **合计** | — | — | — | **7/14 完成 · 1 已拍板待实施 · 1 部分完成 · 5 未启动** | — |
+
+> **本轮（第一波）实际落地 7 条**：T-11 / T-12 / T-13 / T-15 / T-16 / T-18 / T-19。
+> 另有 **8 条新工单**（T-25 ~ T-32）在执行期间才被发现 —— 见 §5A.4。
+> 未启动的 5 条（T-17 / T-20 / T-21 / T-22 / T-23）依赖真实环境、6 角色到位或 SRE Lead 额度，见 §3 与 §5A.4。
 
 ### 2.3 Sprint 3 明确不做（边界）
 
@@ -295,16 +299,50 @@ v1.2 排期（2026-10-03）的诚实结论是：**交付物齐备，编译与静
 4. 合并后一次性验证：`cargo check --workspace --all-features --locked`（**守门 L11 限 1 次**）+ 三个新门禁脚本 + `lint-compose.py`
 5. 回填本表 commit hash；清理 worktree
 
-### 5A.3 车道执行状态
+### 5A.3 车道执行状态（2026-10-25 完成）
 
-| 车道 | 状态 | commit |
-|------|------|--------|
-| A · T-11 | 🟡 执行中 | — |
-| B · T-16 | ⏸ 等待并发槽位 | — |
-| C · T-18 | ⏸ 等待并发槽位 | — |
-| D · T-19 | ⏸ 等待并发槽位 | — |
-| E · T-15 | ⏸ 等待并发槽位 | — |
-| F · T-12/T-13 | ⏸ 等待并发槽位 | — |
+> 6 条车道 → 6 个 worktree → 6 个 worker 子代理并行 → 逐车道 rebase 到 dev → `--no-ff` merge 进 dev。
+> **车道 C 首次派发被网络中断打死**（`net::ERR_CONNECTION_RESET` / `ERR_CONNECTION_CLOSED`，零产出），
+> 第二次派发时把探测阶段成果直接喂给它才做成 —— 这是「子代理失败要重来」的真实成本记录。
+
+| 车道 | 任务 | 状态 | commit（并入 dev 后）| 独立复验 |
+|------|------|------|---------------------|---------|
+| A · T-11 | 错误码双向例外表 + 门禁 | ✅ 已并入 | `35ac2cc` → merge `5b25605` | ✅ selftest 3/3 + 主跑 exit 0 |
+| B · T-16 | `#[ignore]` 计数门禁 | ✅ 已并入 | `096f18b` → merge `c053422` | ✅ selftest 5/5 + 主跑 exit 0 |
+| C · T-18 | 门禁自证审计 | ✅ 已并入 | `f630f5c` → merge `fe932c0` | ✅ selftest + 18/18 自证 + 8/8 覆盖 |
+| D · T-19 | `m1-s0-smoke` 死装配 | ✅ 已并入 | `ea0e588` → merge `3fa88e9` | ✅ `lint-compose.py` 19 规则 exit 0 |
+| E · T-15 | 零覆盖路由补齐 | ✅ 已并入 | `a67d6ec` → merge `ea81689` | ✅ cargo test exit 0 + lint exit 0 |
+| F · T-12/T-13 | 契约对齐 | ✅ 已并入 | `90ba2c2` + `e049b0a` → merge `eb0189b` | ✅ cargo test 80 passed exit 0 |
+
+**集成方（我）自己的提交**
+
+| commit | 内容 |
+|--------|------|
+| `c66f960` | WBS 本文档进 dev |
+| `4761edf` | CI 接线（T-11 / T-16 两道门禁）+ 订正 `lint-compose.py` 属性宏示例的过期引用 |
+| `c609463` | T-16 基线登记车道 E 引入的 1 处 `#[ignore]`（门禁按设计先报 FAIL，再人工填理由后放行）|
+| `d1a5598` | CI 接线（T-18 自检）+ 刷新自检报告的 `lint-compose.py` 指纹 |
+
+**dev 最终状态**：`d1a5598` · 22 crate · `cargo check --workspace --all-features --locked` **exit 0**（3m17s，rustc 1.98 的 metadata bug 本轮未复现）
+
+### 5A.4 执行期间新发现的工单（执行才能看见，纸上不会有）
+
+> 这一节是本轮并行执行**真正的产出之一**：以下 8 条在制定 WBS 时都不可见，
+> 是车道在真实仓库里动手才撞出来的。**它们不在 §1.3 的 14 个任务里**，需单独排期。
+
+| 新 ID | 工单 | 来源 | 性质 |
+|-------|------|------|------|
+| **T-25** | **Rust `ErrorCode` 枚举（30 变体）与 openapi/proto（27 值）集合不一致** —— 仅 **14 个交集**：16 个 Rust-only（`validation_error` / `unauthorized` / `forbidden` / `conflict` / `not_found` / `internal_error` / `upstream_error` / `upstream_timeout` / `qa_blocked` / `compliance_blocked` / `auth_*` 4 个 / `invalid_email` / `weak_password`）+ 13 个 openapi-only（`dependency_timeout` / `dependency_unavailable` / `invalid_authorization_scheme` / `invalid_header` / `invalid_payload` / `invalid_query` / `invalid_token_type` / `password_mismatch` / `quota_exceeded` / `server_misconfigured` / `token_already_revoked` / `token_not_found` / `unsupported_version`）| 车道 F | 🔴 **真实漂移**。T-11 门禁只覆盖「枚举外错误码」，**不覆盖「Rust 枚举与契约枚举集合不一致」** —— 这是门禁的盲区。改它要动业务逻辑（枚举语义），本切片未授权 |
+| **T-26** | `translation-core` 的 `/healthz` 同样零请求级覆盖 | 车道 E | 🟡 其 binary 需 DB + gRPC server，测试形态需另行设计 |
+| **T-27** | `task-service` 4 条路由未覆盖：`POST /v1/tasks` / `GET /v1/tasks` / `GET /v1/tasks/{id}` / `PATCH /v1/tasks/{id}/status` | 车道 E | 🟡 归另一条车道（当时被 T-12/T-13 占用） |
+| **T-28** | **CI 的 `e2e (real PostgreSQL)` job 的 `run_suite` 只含 auth/user/project/file/notification 五个服务** → audit-service / task-service 的 `#[ignore]` 用例**当前没有任何 job 会执行**（`init-databases.sh` 已建好 `audit_db` / `task_db`）| 车道 E | 🔴 **覆盖率虚高**：这些用例登记在基线里却跑不到。需 `run_suite` 增 `audit-service audit_db` / `task-service task_db` |
+| **T-29** | **`lint-compose.py` 规则 5 只读 `deploy/envoy-mvp.yaml` 一份** —— 把**生产那份** k3s ConfigMap 的 router `typed_config` 删掉，门禁**仍然全绿**（§4.1r 同型）| 车道 C | 🔴 覆盖缺口，已被 T-18 探针实证 |
+| **T-30** | **`lint-compose.py` 规则 2–8 没有扫描器有效性断言** —— 扫描器被打坏后门禁一片绿灯（规则 9–19 有 11 条守卫）| 车道 C | 🔴 假绿风险 7 条 |
+| **T-31** | 其余文档的「28 条」残留未清（模块设计书 4 处 / 告警规则 3 处 / Sprint1 复盘 5 处 / 启动会议程 4 处 / 任务拆解 1 处 / MVP 商业版 5 处）| 车道 F | 🟡 守门 #1 v15 docs 同步未闭环，需指派 |
+| **T-32** | `deploy/BACKEND_STATUS_v0.4.md` §4.1t-3 的覆盖清单**已过期**（worker-service / report-service 两批 2026-10-07 已补），实际剩余缺口是 audit `/readyz` + 6 边缘服务 `/healthz` + translation-core `/healthz` + task-service 4 条 | 车道 E | 🟡 历史报告的现状描述失真 |
+
+> **T-28 与 T-29/T-30 是本轮最有价值的三条**：它们不是「代码没写完」，而是**「已经写了、看起来绿了、其实没在跑 / 没在看那一个」** ——
+> 正是 `deploy/BACKEND_STATUS_v0.4.md` 通篇在记的那一类。**绿色不等于已验证。**
 
 ---
 
