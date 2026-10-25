@@ -1,0 +1,255 @@
+# CATs `#[ignore]` 计数门禁基线（T-16 / TST.S3.T16）
+#
+# 用途：门禁 `deploy/scripts/lint-ignored-count.py` 以 (文件, 行号) 作为一条
+# `#[ignore]` 的唯一身份，与本文件逐条比对。**五类判定全部 FAIL**：
+# 新增 / 删除 / 挪位 / 字面量改写 / 未签豁免。
+#
+# 为什么要有这个文件：本地 `cargo test` 全绿，可能只是因为真正能跑的用例被
+# `#[ignore]` 跳过了。`deploy/BACKEND_STATUS_v0.4.md` §4.1q 记过一次
+# 「本地全绿、只有 CI 红」的回归；§4.1t 记过 ignored 计数 43 → 59 在涨，没人管。
+#
+# 本文件登记的是**现存状态**：50 条 `#[ignore]` 属性，分布在 7 个 crate。
+# （naive grep `#[ignore` 命中 59 行，多出的 9 行是注释里提到 #[ignore]，
+#  按属性口径不计入 —— 报告里会单独列出这两个数。）
+#
+# 维护约定：
+#   * 新增一条 ignore → 门禁 FAIL，必须在本文件显式登记 file / line / reason；
+#   * 删除一条 ignore → 门禁 FAIL，必须同步删掉本文件里对应条目；
+#   * `exempt: true` 的豁免条目必须带 `signed_by`（留空 = 未签字 → FAIL）；
+#   * `reason` = 人写的登记理由（必填非空）；`attr_reason` = 源码里 ignore 的
+#     字面量（登记了就逐字比对，改字面量会 FAIL）。
+#
+# 代签：作者与修订人已填；「审批」栏留空 —— 待 Mavis 代签（守门 #14 v3，
+# 审批栏留空不阻塞门禁运行）。
+#
+# 工具：python deploy/scripts/lint-ignored-count.py --print-baseline   # 看当前清单
+#       python deploy/scripts/lint-ignored-count.py --update-baseline  # 重写基线
+
+author: "agent/mavis (T-16)"
+审批: ""
+修订人: "agent/mavis (T-16)"
+version: 1
+scope: "crates/*/tests/**/*.rs, crates/*/src/**/*.rs"
+policy: "新增/删除/挪位/字面量改写/未签豁免 五类判定全部 FAIL"
+crates:
+  auth-service:
+    count: 18
+    entries:
+      - file: "crates/auth-service/tests/e2e_auth.rs"
+        line: 116
+        reason: "e2e-needs-real-pg: requires DATABASE_URL + JWT_SECRET (real PG); run with -- --ignored"
+        attr_reason: "e2e-needs-real-pg: requires DATABASE_URL + JWT_SECRET (real PG); run with -- --ignored"
+      - file: "crates/auth-service/tests/e2e_auth.rs"
+        line: 149
+        reason: "e2e-needs-real-pg: requires DATABASE_URL + JWT_SECRET (real PG); run with -- --ignored"
+        attr_reason: "e2e-needs-real-pg: requires DATABASE_URL + JWT_SECRET (real PG); run with -- --ignored"
+      - file: "crates/auth-service/tests/e2e_auth.rs"
+        line: 177
+        reason: "e2e-needs-real-pg: requires DATABASE_URL + JWT_SECRET (real PG); run with -- --ignored"
+        attr_reason: "e2e-needs-real-pg: requires DATABASE_URL + JWT_SECRET (real PG); run with -- --ignored"
+      - file: "crates/auth-service/tests/e2e_auth.rs"
+        line: 224
+        reason: "e2e-needs-real-pg: requires DATABASE_URL + JWT_SECRET (real PG); run with -- --ignored"
+        attr_reason: "e2e-needs-real-pg: requires DATABASE_URL + JWT_SECRET (real PG); run with -- --ignored"
+      - file: "crates/auth-service/tests/e2e_auth.rs"
+        line: 248
+        reason: "e2e-needs-real-pg: requires DATABASE_URL + JWT_SECRET (real PG); run with -- --ignored"
+        attr_reason: "e2e-needs-real-pg: requires DATABASE_URL + JWT_SECRET (real PG); run with -- --ignored"
+      - file: "crates/auth-service/tests/e2e_auth.rs"
+        line: 266
+        reason: "e2e-needs-real-pg: requires DATABASE_URL + JWT_SECRET (real PG); run with -- --ignored"
+        attr_reason: "e2e-needs-real-pg: requires DATABASE_URL + JWT_SECRET (real PG); run with -- --ignored"
+      - file: "crates/auth-service/tests/e2e_auth.rs"
+        line: 311
+        reason: "e2e-needs-real-pg: requires DATABASE_URL + JWT_SECRET (real PG); run with -- --ignored"
+        attr_reason: "e2e-needs-real-pg: requires DATABASE_URL + JWT_SECRET (real PG); run with -- --ignored"
+      - file: "crates/auth-service/tests/e2e_auth.rs"
+        line: 335
+        reason: "e2e-needs-real-pg: requires DATABASE_URL + JWT_SECRET (real PG); run with -- --ignored"
+        attr_reason: "e2e-needs-real-pg: requires DATABASE_URL + JWT_SECRET (real PG); run with -- --ignored"
+      - file: "crates/auth-service/tests/e2e_t01.rs"
+        line: 128
+        reason: "e2e-needs-real-pg: requires DATABASE_URL + JWT_SECRET (real PG); run with -- --ignored"
+        attr_reason: "e2e-needs-real-pg: requires DATABASE_URL + JWT_SECRET (real PG); run with -- --ignored"
+      - file: "crates/auth-service/tests/e2e_t01.rs"
+        line: 183
+        reason: "e2e-needs-real-pg: requires DATABASE_URL + JWT_SECRET (real PG); run with -- --ignored"
+        attr_reason: "e2e-needs-real-pg: requires DATABASE_URL + JWT_SECRET (real PG); run with -- --ignored"
+      - file: "crates/auth-service/tests/e2e_t01.rs"
+        line: 205
+        reason: "e2e-needs-real-pg: requires DATABASE_URL + JWT_SECRET (real PG); run with -- --ignored"
+        attr_reason: "e2e-needs-real-pg: requires DATABASE_URL + JWT_SECRET (real PG); run with -- --ignored"
+      - file: "crates/auth-service/tests/e2e_t01.rs"
+        line: 244
+        reason: "e2e-needs-real-pg: requires DATABASE_URL + JWT_SECRET (real PG); run with -- --ignored"
+        attr_reason: "e2e-needs-real-pg: requires DATABASE_URL + JWT_SECRET (real PG); run with -- --ignored"
+      - file: "crates/auth-service/tests/e2e_t01.rs"
+        line: 304
+        reason: "e2e-needs-real-pg: requires DATABASE_URL + JWT_SECRET (real PG); run with -- --ignored"
+        attr_reason: "e2e-needs-real-pg: requires DATABASE_URL + JWT_SECRET (real PG); run with -- --ignored"
+      - file: "crates/auth-service/tests/e2e_t01.rs"
+        line: 326
+        reason: "e2e-needs-real-pg: requires DATABASE_URL + JWT_SECRET (real PG); run with -- --ignored"
+        attr_reason: "e2e-needs-real-pg: requires DATABASE_URL + JWT_SECRET (real PG); run with -- --ignored"
+      - file: "crates/auth-service/tests/e2e_t01.rs"
+        line: 380
+        reason: "e2e-needs-real-pg: requires DATABASE_URL + JWT_SECRET (real PG); run with -- --ignored"
+        attr_reason: "e2e-needs-real-pg: requires DATABASE_URL + JWT_SECRET (real PG); run with -- --ignored"
+      - file: "crates/auth-service/tests/e2e_t01.rs"
+        line: 413
+        reason: "e2e-needs-real-pg: requires DATABASE_URL + JWT_SECRET (real PG); run with -- --ignored"
+        attr_reason: "e2e-needs-real-pg: requires DATABASE_URL + JWT_SECRET (real PG); run with -- --ignored"
+      - file: "crates/auth-service/tests/e2e_t01.rs"
+        line: 446
+        reason: "e2e-needs-real-pg: requires DATABASE_URL + JWT_SECRET (real PG); run with -- --ignored"
+        attr_reason: "e2e-needs-real-pg: requires DATABASE_URL + JWT_SECRET (real PG); run with -- --ignored"
+      - file: "crates/auth-service/tests/readyz.rs"
+        line: 108
+        reason: "需要真 PostgreSQL（CI 的 e2e (real PostgreSQL) job 会跑）"
+        attr_reason: "需要真 PostgreSQL（CI 的 e2e (real PostgreSQL) job 会跑）"
+  file-service:
+    count: 9
+    entries:
+      - file: "crates/file-service/tests/integration.rs"
+        line: 99
+        reason: "e2e-needs-real-pg: requires DATABASE_URL + JWT_SECRET (real PG); run with -- --ignored"
+        attr_reason: "e2e-needs-real-pg: requires DATABASE_URL + JWT_SECRET (real PG); run with -- --ignored"
+      - file: "crates/file-service/tests/integration.rs"
+        line: 118
+        reason: "e2e-needs-real-pg: requires DATABASE_URL + JWT_SECRET (real PG); run with -- --ignored"
+        attr_reason: "e2e-needs-real-pg: requires DATABASE_URL + JWT_SECRET (real PG); run with -- --ignored"
+      - file: "crates/file-service/tests/integration.rs"
+        line: 158
+        reason: "e2e-needs-real-pg: requires DATABASE_URL + JWT_SECRET (real PG); run with -- --ignored"
+        attr_reason: "e2e-needs-real-pg: requires DATABASE_URL + JWT_SECRET (real PG); run with -- --ignored"
+      - file: "crates/file-service/tests/integration.rs"
+        line: 204
+        reason: "e2e-needs-real-pg: requires DATABASE_URL + JWT_SECRET (real PG); run with -- --ignored"
+        attr_reason: "e2e-needs-real-pg: requires DATABASE_URL + JWT_SECRET (real PG); run with -- --ignored"
+      - file: "crates/file-service/tests/integration.rs"
+        line: 226
+        reason: "e2e-needs-real-pg: requires DATABASE_URL + JWT_SECRET (real PG); run with -- --ignored"
+        attr_reason: "e2e-needs-real-pg: requires DATABASE_URL + JWT_SECRET (real PG); run with -- --ignored"
+      - file: "crates/file-service/tests/integration.rs"
+        line: 274
+        reason: "e2e-needs-real-pg: requires DATABASE_URL + JWT_SECRET (real PG); run with -- --ignored"
+        attr_reason: "e2e-needs-real-pg: requires DATABASE_URL + JWT_SECRET (real PG); run with -- --ignored"
+      - file: "crates/file-service/tests/integration.rs"
+        line: 320
+        reason: "e2e-needs-real-pg: requires DATABASE_URL + JWT_SECRET (real PG); run with -- --ignored"
+        attr_reason: "e2e-needs-real-pg: requires DATABASE_URL + JWT_SECRET (real PG); run with -- --ignored"
+      - file: "crates/file-service/tests/integration.rs"
+        line: 379
+        reason: "e2e-needs-real-pg: requires DATABASE_URL + JWT_SECRET (real PG); run with -- --ignored"
+        attr_reason: "e2e-needs-real-pg: requires DATABASE_URL + JWT_SECRET (real PG); run with -- --ignored"
+      - file: "crates/file-service/tests/readyz.rs"
+        line: 120
+        reason: "需要真 PostgreSQL（CI 的 e2e (real PostgreSQL) job 会跑）"
+        attr_reason: "需要真 PostgreSQL（CI 的 e2e (real PostgreSQL) job 会跑）"
+  notification-service:
+    count: 7
+    entries:
+      - file: "crates/notification-service/tests/integration.rs"
+        line: 94
+        reason: "e2e-needs-real-pg: requires DATABASE_URL + JWT_SECRET (real PG); run with -- --ignored"
+        attr_reason: "e2e-needs-real-pg: requires DATABASE_URL + JWT_SECRET (real PG); run with -- --ignored"
+      - file: "crates/notification-service/tests/integration.rs"
+        line: 113
+        reason: "e2e-needs-real-pg: requires DATABASE_URL + JWT_SECRET (real PG); run with -- --ignored"
+        attr_reason: "e2e-needs-real-pg: requires DATABASE_URL + JWT_SECRET (real PG); run with -- --ignored"
+      - file: "crates/notification-service/tests/integration.rs"
+        line: 147
+        reason: "e2e-needs-real-pg: requires DATABASE_URL + JWT_SECRET (real PG); run with -- --ignored"
+        attr_reason: "e2e-needs-real-pg: requires DATABASE_URL + JWT_SECRET (real PG); run with -- --ignored"
+      - file: "crates/notification-service/tests/integration.rs"
+        line: 192
+        reason: "e2e-needs-real-pg: requires DATABASE_URL + JWT_SECRET (real PG); run with -- --ignored"
+        attr_reason: "e2e-needs-real-pg: requires DATABASE_URL + JWT_SECRET (real PG); run with -- --ignored"
+      - file: "crates/notification-service/tests/integration.rs"
+        line: 246
+        reason: "e2e-needs-real-pg: requires DATABASE_URL + JWT_SECRET (real PG); run with -- --ignored"
+        attr_reason: "e2e-needs-real-pg: requires DATABASE_URL + JWT_SECRET (real PG); run with -- --ignored"
+      - file: "crates/notification-service/tests/integration.rs"
+        line: 277
+        reason: "e2e-needs-real-pg: requires DATABASE_URL + JWT_SECRET (real PG); run with -- --ignored"
+        attr_reason: "e2e-needs-real-pg: requires DATABASE_URL + JWT_SECRET (real PG); run with -- --ignored"
+      - file: "crates/notification-service/tests/readyz.rs"
+        line: 128
+        reason: "需要真 PostgreSQL（CI 的 e2e (real PostgreSQL) job 会跑）"
+        attr_reason: "需要真 PostgreSQL（CI 的 e2e (real PostgreSQL) job 会跑）"
+  project-service:
+    count: 8
+    entries:
+      - file: "crates/project-service/tests/integration.rs"
+        line: 97
+        reason: "e2e-needs-real-pg: requires DATABASE_URL + JWT_SECRET (real PG); run with -- --ignored"
+        attr_reason: "e2e-needs-real-pg: requires DATABASE_URL + JWT_SECRET (real PG); run with -- --ignored"
+      - file: "crates/project-service/tests/integration.rs"
+        line: 116
+        reason: "e2e-needs-real-pg: requires DATABASE_URL + JWT_SECRET (real PG); run with -- --ignored"
+        attr_reason: "e2e-needs-real-pg: requires DATABASE_URL + JWT_SECRET (real PG); run with -- --ignored"
+      - file: "crates/project-service/tests/integration.rs"
+        line: 156
+        reason: "e2e-needs-real-pg: requires DATABASE_URL + JWT_SECRET (real PG); run with -- --ignored"
+        attr_reason: "e2e-needs-real-pg: requires DATABASE_URL + JWT_SECRET (real PG); run with -- --ignored"
+      - file: "crates/project-service/tests/integration.rs"
+        line: 210
+        reason: "e2e-needs-real-pg: requires DATABASE_URL + JWT_SECRET (real PG); run with -- --ignored"
+        attr_reason: "e2e-needs-real-pg: requires DATABASE_URL + JWT_SECRET (real PG); run with -- --ignored"
+      - file: "crates/project-service/tests/integration.rs"
+        line: 232
+        reason: "e2e-needs-real-pg: requires DATABASE_URL + JWT_SECRET (real PG); run with -- --ignored"
+        attr_reason: "e2e-needs-real-pg: requires DATABASE_URL + JWT_SECRET (real PG); run with -- --ignored"
+      - file: "crates/project-service/tests/integration.rs"
+        line: 307
+        reason: "e2e-needs-real-pg: requires DATABASE_URL + JWT_SECRET (real PG); run with -- --ignored"
+        attr_reason: "e2e-needs-real-pg: requires DATABASE_URL + JWT_SECRET (real PG); run with -- --ignored"
+      - file: "crates/project-service/tests/integration.rs"
+        line: 365
+        reason: "e2e-needs-real-pg: requires DATABASE_URL + JWT_SECRET (real PG); run with -- --ignored"
+        attr_reason: "e2e-needs-real-pg: requires DATABASE_URL + JWT_SECRET (real PG); run with -- --ignored"
+      - file: "crates/project-service/tests/readyz.rs"
+        line: 116
+        reason: "需要真 PostgreSQL（CI 的 e2e (real PostgreSQL) job 会跑）"
+        attr_reason: "需要真 PostgreSQL（CI 的 e2e (real PostgreSQL) job 会跑）"
+  report-service:
+    count: 1
+    entries:
+      - file: "crates/report-service/tests/readyz.rs"
+        line: 124
+        reason: "需要真 PostgreSQL（CI 的 e2e (real PostgreSQL) job 会跑）"
+        attr_reason: "需要真 PostgreSQL（CI 的 e2e (real PostgreSQL) job 会跑）"
+  task-service:
+    count: 1
+    entries:
+      - file: "crates/task-service/tests/readyz.rs"
+        line: 108
+        reason: "需要真 PostgreSQL（CI 的 e2e (real PostgreSQL) job 会跑）"
+        attr_reason: "需要真 PostgreSQL（CI 的 e2e (real PostgreSQL) job 会跑）"
+  user-service:
+    count: 6
+    entries:
+      - file: "crates/user-service/tests/e2e_t02.rs"
+        line: 123
+        reason: "e2e-needs-real-pg: requires DATABASE_URL + JWT_SECRET (real PG); run with -- --ignored"
+        attr_reason: "e2e-needs-real-pg: requires DATABASE_URL + JWT_SECRET (real PG); run with -- --ignored"
+      - file: "crates/user-service/tests/e2e_t02.rs"
+        line: 142
+        reason: "e2e-needs-real-pg: requires DATABASE_URL + JWT_SECRET (real PG); run with -- --ignored"
+        attr_reason: "e2e-needs-real-pg: requires DATABASE_URL + JWT_SECRET (real PG); run with -- --ignored"
+      - file: "crates/user-service/tests/e2e_t02.rs"
+        line: 177
+        reason: "e2e-needs-real-pg: requires DATABASE_URL + JWT_SECRET (real PG); run with -- --ignored"
+        attr_reason: "e2e-needs-real-pg: requires DATABASE_URL + JWT_SECRET (real PG); run with -- --ignored"
+      - file: "crates/user-service/tests/e2e_t02.rs"
+        line: 228
+        reason: "e2e-needs-real-pg: requires DATABASE_URL + JWT_SECRET (real PG); run with -- --ignored"
+        attr_reason: "e2e-needs-real-pg: requires DATABASE_URL + JWT_SECRET (real PG); run with -- --ignored"
+      - file: "crates/user-service/tests/e2e_t02.rs"
+        line: 250
+        reason: "e2e-needs-real-pg: requires DATABASE_URL + JWT_SECRET (real PG); run with -- --ignored"
+        attr_reason: "e2e-needs-real-pg: requires DATABASE_URL + JWT_SECRET (real PG); run with -- --ignored"
+      - file: "crates/user-service/tests/readyz.rs"
+        line: 108
+        reason: "需要真 PostgreSQL（CI 的 e2e (real PostgreSQL) job 会跑）"
+        attr_reason: "需要真 PostgreSQL（CI 的 e2e (real PostgreSQL) job 会跑）"
