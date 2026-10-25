@@ -761,7 +761,9 @@ _HEALTHZ_ROUTE_ANY_RE = re.compile(r'\.route\(\s*"/healthz"')
 _HEALTHZ_ROUTE_FN_RE = re.compile(
     r'\.route\(\s*"/healthz"\s*,\s*web::get\(\s*\)\s*\.\s*to\(\s*'
     r'(?P<h>[A-Za-z_][A-Za-z0-9_]*(?:::[A-Za-z_][A-Za-z0-9_]*)*)\s*\)')
-# 属性宏形式（m1-s0-smoke）: `#[get("/healthz")]`
+# 属性宏形式: `#[get("/healthz")]`
+# （m1-s0-smoke 曾用此形态，但其 /healthz 装配只存在于 #[cfg(test)] 内、生产侧不存在，
+#   已在 T-19 移除；正则保留 —— 扫描能力不应因为当前无人使用而丢失。）
 _HEALTHZ_ATTR_RE = re.compile(r'#\s*\[\s*get\(\s*"/healthz"\s*\)\s*\]')
 # 函数**定义**: 必须在语句开头，不能是 `handlers::healthz` / `self.healthz`
 # 这种调用点或路径末段（`(?:^|(?<=[{};]))` + re.M 排除 `::` / `.` 前缀）。

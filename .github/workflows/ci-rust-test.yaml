@@ -104,6 +104,20 @@ jobs:
         if: matrix.os == 'ubuntu-latest'
         run: python deploy/scripts/lint-compose.py
 
+      # WBS Sprint 3 车道 A（T-11）: 服务实际发出的错误码 vs openapi ErrorCode 枚举
+      # 差集非空即 FAIL。例外表 deploy/error-code-exceptions.yaml 逐条登记已知例外，
+      # 例外表里出现源码中已不存在的码同样 FAIL（例外不能腐烂）。
+      - name: Lint error-code drift (openapi enum vs emitted codes)
+        if: matrix.os == 'ubuntu-latest'
+        run: python deploy/scripts/lint-error-codes.py
+
+      # WBS Sprint 3 车道 B（T-16）: #[ignore] 计数基线。
+      # 本地 cargo test 全绿可能只是因为真正能跑的用例被跳过了；本门禁读 ignored
+      # 计数（属性口径），新增 / 删除 / 挪位 / 原因改写 / 未签豁免 五类都 FAIL。
+      - name: Lint #[ignore] count baseline
+        if: matrix.os == 'ubuntu-latest'
+        run: python deploy/scripts/lint-ignored-count.py
+
       - name: Cache cargo
         uses: actions/cache@v4
         with:
