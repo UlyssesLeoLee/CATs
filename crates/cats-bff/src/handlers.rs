@@ -131,7 +131,13 @@ pub async fn dispatch_task(
     let resp = tasks
         .dispatch(&principal.access_token, &body.into_inner())
         .await?;
-    Ok(HttpResponse::Accepted().json(resp))
+    // 2026-10-25 订正：原为 `HttpResponse::Accepted()`（202）。
+    // POST /v1/tasks 同步创建 task 资源并立即返回 task_id + status，
+    // 语义是"已创建"而不是"已受理" —— per RFC 9110 §15.3.3 应为 201 Created。
+    // 上游 task-service 本来就返回 201（crates/task-service/src/handlers.rs:195
+    // `HttpResponse::Created()`），接口设计书 §3.4 也一直写"响应 201"；
+    // 本行与 api/openapi/cats-openapi-v1.0.1.yaml 的 /tasks 曾是仅有的两处 202。
+    Ok(HttpResponse::Created().json(resp))
 }
 
 // ---- GET /healthz ---- (per §1, 在 main.rs 注册)

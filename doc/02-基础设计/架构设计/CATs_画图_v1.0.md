@@ -306,7 +306,7 @@ sequenceDiagram
     U->>E: POST /v1/tasks
     E->>TS: REST
     Note over TS: 同一事务写 tasks 表 +<br/>task_events_outbox<br/>(event_type=task.created)
-    TS-->>U: 202 Accepted + task_id
+    TS-->>U: 201 Created + task_id
 
     K->>ING: 消费 file.events + task.events
     ING->>ING: ffprobe 探测音轨/字幕轨
