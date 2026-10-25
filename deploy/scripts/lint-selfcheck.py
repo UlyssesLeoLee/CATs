@@ -80,6 +80,9 @@ STATUS_PASS = "自证通过"
 STATUS_PARTIAL = "部分自证"
 STATUS_FAIL = "未能自证"
 
+# 本审计覆盖的规则号下界。规则 1（MUST_DECLARE_COMMAND）不在本次范围内。
+AUDIT_RULE_MIN = 2
+
 
 class HarnessError(Exception):
     """用例构造失败（锚点对不上 / 文件不存在）——这是**审计结论**，不是脚本崩溃。"""
@@ -392,6 +395,100 @@ def _c(kind, desc, mutate, must=(), must_not=(), clean=False):
     }
 
 
+# ----------------------------------------------------------------------
+# 规则发现 —— 清单必须来自被审计对象本身，不能写死在这里
+# ----------------------------------------------------------------------
+# 为什么要现场解析：本脚本审计的是**另一个文件**。如果规则清单写死在本脚本里，
+# 那边新增一条规则时，本脚本会**照旧全绿** —— 那正是 §4.1r 的形状
+# （"规则 10 检查了 17/18 个别人的代码"）。审计器自己不能犯同一个错。
+#
+# 四个来源取并集，任意一个漏掉都不至于让新规则"隐身"：
+#   1. 结尾 OK 块里的 `规则 N  <名字>`（规则对外报告的名字）
+#   2. 源码注释里的 `# 规则 N:` 标记（规则的标题）
+#   3. 失效断言里的 `规则 N 失效`（有守卫的规则才有）
+#   4. 报错文案里的 `规则 N`（err("规则 N：…")）
+_RULE_OK_RE = re.compile(r'"\s*OK\s+规则\s+(\d+)\s+([^"]*)"')
+_RULE_MARKER_RE = re.compile(r"^#\s*规则\s+(\d+)\b", re.M)
+_RULE_FAIL_RE = re.compile(r"规则\s+(\d+)\s+失效")
+_RULE_ERR_RE = re.compile(r'err\(\s*"规则\s+(\d+)')
+
+
+def discover_lint_rules(path=None):
+    """现场解析 lint-compose.py，返回 (规则号 → 规则名, 规则号集合)。
+
+    解析不出来时返回空字典 —— 调用方必须把它当成"无法自证"，
+    不能当成"没有新规则"。
+    """
+    p = path or os.path.join(ROOT, LINT_REL.replace("/", os.sep))
+    try:
+        with io.open(p, encoding="utf-8", errors="replace") as fh:
+            src = fh.read()
+    except OSError:
+        return {}, set()
+    names = {}
+    for num, name in _RULE_OK_RE.findall(src):
+        names.setdefault(int(num), name.strip())
+    nums = set(names)
+    nums |= {int(m) for m in _RULE_MARKER_RE.findall(src)}
+    nums |= {int(m) for m in _RULE_FAIL_RE.findall(src)}
+    nums |= {int(m) for m in _RULE_ERR_RE.findall(src)}
+    return names, nums
+
+
+def _name_looks_same(a, b):
+    """两个规则名是否指同一条规则（宽松判定，只用来提醒，不用来判失败）。
+
+    审计表里的名字是**摘写**的（"没有零调用的 pub fn"），lint 自己的 OK 块里是
+    完整句（"没有零调用的 pub fn（扫了 %d 个定义 / %d 个文件）"）。所以不能直接
+    比字符串。判据：审计表名字里任何一个**有实义的词**出现在 lint 的名字里，
+    就认为没改过名；只有全部都不出现才提醒。
+    """
+    toks = [t for t in re.split(r"[\s/、，,：:（）()\[\]「」\"'`*+]+", a) if len(t) >= 3]
+    if not toks:
+        return True
+    return any(t in b for t in toks)
+
+
+def check_rule_coverage(lint_path=None):
+    """比对"被审计对象声明的规则"与"本脚本确实审了的规则"。
+
+    返回 dict：
+      discovered   被审计对象声明的规则号（全部）
+      in_scope     落在本次审计范围内的规则号（>= AUDIT_RULE_MIN）
+      audited      本脚本有故障注入用例的规则号
+      unaudited    声明了但**没有**用例的规则 → 未能自证（不许含糊放过）
+      stale        有用例但被审计对象里已经没有的规则 → 用例表腐烂
+      renamed      规则名与被审计对象对不上的（只提醒，不判失败）
+      ok           是否覆盖完整
+    """
+    lint_p = lint_path or os.path.join(ROOT, LINT_REL.replace("/", os.sep))
+    names, discovered = discover_lint_rules(lint_p)
+    readable = os.path.isfile(lint_p)
+    audited = {r["num"] for r in RULES}
+    in_scope = {n for n in discovered if n >= AUDIT_RULE_MIN}
+    unaudited = sorted(in_scope - audited)
+    stale = sorted(audited - discovered) if readable else []
+    renamed = []
+    for r in RULES:
+        live = names.get(r["num"])
+        if live and not _name_looks_same(r["name"], live):
+            renamed.append({"num": r["num"], "audited_name": r["name"],
+                            "live_name": live})
+    return {
+        "readable": readable,
+        "discovered": sorted(discovered),
+        "in_scope": sorted(in_scope),
+        "audited": sorted(audited),
+        "unaudited": unaudited,
+        "stale": stale,
+        "renamed": renamed,
+        "ok": readable and not unaudited and not stale,
+    }
+
+
+# ----------------------------------------------------------------------
+# 规则定义
+# ----------------------------------------------------------------------
 RULES = [
     {
         "num": 2,
@@ -1391,6 +1488,27 @@ def selftest(base_dir: str) -> int:
     except ImportError as exc:
         check("PyYAML 可用", False, "缺 PyYAML（%s）：全部规则将标为无法自证" % exc)
 
+    # 6) 规则清单漂移守卫：既要"当前一致"，也要"自己坏掉时能喊"
+    cov = check_rule_coverage()
+    check("规则清单漂移守卫：当前清单一致",
+          cov["ok"],
+          "discovered=%s audited=%s unaudited=%s stale=%s"
+          % (cov["discovered"], cov["audited"], cov["unaudited"], cov["stale"]))
+    fake = os.path.join(base_dir, "lint-compose-with-rule99.py")
+    try:
+        with io.open(lint_path, encoding="utf-8", errors="replace") as fh:
+            src = fh.read()
+        src += ("\n# 规则 99: selftest 注入的假规则（只为验证漂移守卫有牙齿）\n"
+                'print("  OK    规则 99  selftest 假规则")\n')
+        with io.open(fake, "w", encoding="utf-8", newline="") as fh:
+            fh.write(src)
+        cov2 = check_rule_coverage(fake)
+        check("规则清单漂移守卫：能抓到新增规则",
+              99 in cov2["unaudited"],
+              "unaudited=%s" % cov2["unaudited"])
+    except OSError as exc:
+        check("规则清单漂移守卫：能抓到新增规则", False, str(exc))
+
     _print_checks(checks)
     return 0 if all(ok for _, ok, _ in checks) else 1
 
@@ -1419,12 +1537,42 @@ def main(argv=None) -> int:
     ap.add_argument("--selftest", action="store_true", help="只跑脚本自身的自检")
     ap.add_argument("--strict", action="store_true",
                     help="覆盖缺口也算失败（非零退出）")
+    ap.add_argument("--allow-undiscovered", action="store_true",
+                    help="lint-compose.py 新增规则且本脚本还没有用例时，"
+                         "只提醒不失败（默认：判失败，因为那是一条没人自证过的规则）")
     ap.add_argument("--keep-sandbox", action="store_true", help="保留沙箱（调试用）")
     args = ap.parse_args(argv)
 
     if args.selftest:
         with tempfile.TemporaryDirectory(prefix="cats-selfcheck-") as td:
             return selftest(td)
+
+    # 规则清单漂移守卫：必须在跑用例**之前**查 —— 清单烂了，跑得再绿也没意义。
+    rule_cov = check_rule_coverage()
+    print("== 规则清单漂移守卫 ==")
+    if not rule_cov["readable"]:
+        print("  [!!] 读不到 %s —— 无法自证（审计对象不存在）" % LINT_REL)
+    else:
+        print("  lint-compose.py 声明的规则 : %s"
+              % ", ".join(str(n) for n in rule_cov["discovered"]))
+        print("  本次审计覆盖的规则         : %s"
+              % ", ".join(str(n) for n in rule_cov["audited"]))
+        if rule_cov["unaudited"]:
+            print("  [!!] 声明了但**没有故障注入用例**的规则: %s"
+                  % ", ".join(str(n) for n in rule_cov["unaudited"]))
+            print("       这几条规则当前**无法自证** —— 请为它们补反例 + 正例，")
+            print("       或在 lint-compose.py 里给它们编号之外的处理说明。")
+        if rule_cov["stale"]:
+            print("  [!!] 本脚本有用例、但 lint-compose.py 里已没有的规则: %s"
+                  % ", ".join(str(n) for n in rule_cov["stale"]))
+            print("       用例表已腐烂（规则被删除或改号），请同步。")
+        for rn in rule_cov["renamed"]:
+            print("  [--] 规则 %d 的名字与 lint-compose.py 对不上：审计表写的是「%s」，"
+                  "那边写的是「%s」" % (rn["num"], rn["audited_name"], rn["live_name"]))
+        if rule_cov["ok"]:
+            print("  [OK] 清单一致：被审计对象声明的 %d 条规则全部有故障注入用例"
+                  % len(rule_cov["in_scope"]))
+    print("")
 
     rules = RULES if args.rule is None else [r for r in RULES if r["num"] == args.rule]
     if not rules:
@@ -1472,6 +1620,7 @@ def main(argv=None) -> int:
             print("沙箱保留在: %s" % base_dir, file=sys.stderr)
 
     report = build_report(results, coverage_results, meta, sabotage_results)
+    report["rule_coverage"] = rule_cov
 
     if args.json:
         print(json.dumps(report, ensure_ascii=False, indent=2))
@@ -1492,6 +1641,23 @@ def main(argv=None) -> int:
         print("注意: 覆盖缺口 %d 处（规则 %s 扫不到该站点）。"
               "加 --strict 可让它们也变成非零退出。"
               % (len(gaps), "、".join(str(c["num"]) for c in gaps)))
+    # 清单漂移：被审计对象新增/删除规则而本脚本的用例表没跟上 ⇒ 审计覆盖不全。
+    # 默认判失败 —— 漏审一条规则与 §4.1r 的"只检查了 17/18 个"是同一个形状。
+    drift = bool(rule_cov["unaudited"] or rule_cov["stale"]
+                 or not rule_cov["readable"])
+    if drift and not args.allow_undiscovered:
+        if not rule_cov["readable"]:
+            print("失败: 读不到被审计对象 %s —— 无法自证。" % LINT_REL)
+        else:
+            drift_items = ["规则 %d 未被审计" % n for n in rule_cov["unaudited"]]
+            drift_items += ["规则 %d 已不存在" % n for n in rule_cov["stale"]]
+            print("失败: 规则清单漂移 —— %s。"
+                  "这些规则当前无法自证（没有故障注入用例）。"
+                  % "、".join(drift_items))
+        print("      请补用例后重跑；确实要临时放行请加 --allow-undiscovered。")
+        return 1
+    if drift:
+        print("注意: 规则清单漂移，但已用 --allow-undiscovered 放行。")
     return 1 if (failed or failed_cov or failed_sab) else 0
 
 
