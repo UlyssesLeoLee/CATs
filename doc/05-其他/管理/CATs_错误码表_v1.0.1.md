@@ -118,7 +118,7 @@
 
 - **实现层**: `auth-service::models::ErrorBody` (per `crates/auth-service/src/models.rs:42` 3 字段) + `cats-rbac::RbacError` (per `crates/cats-rbac/src/lib.rs` 5 错误类型, 含 §3.3 鉴权 8 条 + §3.7 业务规则 2 条)
 - **审计层**: `auth-service::models::AuditEvent.event_type` 字段值 + `audit_db.audit_log` 表 (per d5f3cac §4 audit_db schema)
-- **接口契约**: `api/openapi/cats-openapi-v1.0.1.yaml` (per 1f3c94d) + `proto/cats/v1/common.proto` `message ErrorBody` + `enum ErrorCode` (per 1f3c94d 28 条)
+- **接口契约**: `api/openapi/cats-openapi-v1.0.1.yaml` (per 1f3c94d) + `proto/cats/v1/common.proto` `message ErrorBody` + `enum ErrorCode` (per 1f3c94d 27 条唯一；口径见 §3.1)
 - **监控告警**: `alertmanager` rules 按 `error` 字段聚合 (per 1d8926d 告警规则 v1.0 §3 4 rules)
 - **Kafka 物理发布**: 10 KafkaTopic CRD (per 8b11117 §1.3 + 1.3 表) - 5 audit.events + 5 task.events
 - **客户端**: iOS / Android / Web / Unity 集成 SDK 按表做 i18n + 重试策略 (per §3.2-§3.7 客户端重试列)
@@ -139,7 +139,7 @@
 
 | 字段 | 类型 | 必填 | 说明 |
 |------|------|------|------|
-| `error` | string (enum) | ✓ | 业务错误枚举 (machine-readable, snake_case, 见 §3 表 28 条) |
+| `error` | string (enum) | ✓ | 业务错误枚举 (machine-readable, snake_case, 见 §3 表 28 行 / 27 条唯一) |
 | `message` | string | ✓ | 人类可读错误描述 (i18n 前缀, 默认 en-US) |
 | `detail` | string \| null | ☐ | 可选上下文 (不暴露 secret / PII; 内部 detail 走 `detail` 不走 `message`) |
 
@@ -176,7 +176,16 @@ gRPC `details` 字段带 `ErrorBody` 序列化 payload (与 REST 一致, per 1f3
 
 ## 3. 错误码分类
 
-### 3.1 分类总览 (v1.0 升 v1.0.1 0 变化, 28 条 unique)
+### 3.1 分类总览 (v1.0 升 v1.0.1 0 变化)
+
+> **计数口径（本表权威口径，2026-10-25 订正）**：
+> §3 **列 28 行**（5 + 8 + 6 + 2 + 4 + 3），其中 `user_inactive` 在 §3.3（鉴权类）
+> 与 §3.7（业务规则类）**各列一次**，故**唯一错误码 = 27 条**。
+> 下游契约一律枚举 **27 个值**（唯一、无重复）：
+> `api/openapi/cats-openapi-v1.0.1.yaml` `components.schemas.ErrorCode.enum`、
+> `proto/cats/v1/common.proto` `enum ErrorCode`（不含 `ERROR_CODE_UNSPECIFIED`）、
+> 以及本表 §6.3 列出的 proto 取值清单。
+> 历史文档里出现的"28 条"指的是**表列行数**，不是唯一错误码数。
 
 | 类别 | 前缀 | 数量 (v1.0.1) | 范围 |
 |------|------|---------------|------|
@@ -185,8 +194,8 @@ gRPC `details` 字段带 `ErrorBody` 序列化 payload (与 REST 一致, per 1f3
 | 资源 | `*_not_found` / `*_conflict` | 6 | §3.4 |
 | 限流 / 配额 | `rate_limited` / `quota_exceeded` | 2 | §3.5 |
 | 服务端 | `server_*` | 4 | §3.6 |
-| 业务规则 | `*_inactive` / `*_mismatch` 等 | 3 | §3.7 |
-| **合计** | — | **28 unique** | (user_inactive 双计 §3.3 + §3.7) |
+| 业务规则 | `*_inactive` / `*_mismatch` 等 | 3（含 1 重复 `user_inactive`）| §3.7 |
+| **合计** | — | **28 行 / 27 条唯一** | (重复项 1 个：`user_inactive` 同时列在 §3.3 + §3.7) |
 
 ### 3.2 客户端请求错误 (4xx) - 0 v1.0.1 变化
 
@@ -246,7 +255,9 @@ gRPC `details` 字段带 `ErrorBody` 序列化 payload (与 REST 一致, per 1f3
 | `password_mismatch` | 401 | 旧密码错 (修改密码流程) | — | `password_change_failed` | ✗ |
 | `operation_not_permitted` | 403 | RBAC 拒绝 | `"role: viewer, required: editor"` | `permission_denied` | ✗ |
 
-> 重复条目已合并; `user_inactive` 主条目在 §3.3。
+> **口径**：本表 §3 **列 28 行**（唯一错误码 **27 条**，口径见 §3.1）。
+> `user_inactive` 在 §3.3 与 §3.7 各列一次（重复 1 处），以 §3.3 为主条目；
+> 下游契约一律枚举 **27 个唯一值**。
 
 ---
 
@@ -361,7 +372,7 @@ gRPC `details` 字段带 `ErrorBody` 序列化 payload (与 REST 一致, per 1f3
 ```rust
 // crates/auth-service/src/models.rs (per 1f3c94d §3.5.1 3 字段 schema)
 pub struct ErrorBody {
-    pub error: String,  // ← 必须在本表 §3 枚举内 (28 条)
+    pub error: String,  // ← 必须在本表 §3 枚举内 (28 行 / 27 条唯一)
     pub message: String,
     pub detail: Option<String>,
 }
@@ -398,11 +409,11 @@ impl RbacError {
 > **v1.0.1 patch 同步** (per 1f3c94d 接口设计书 v2.0+2 §3.5.1 修正):
 > - `api/openapi/cats-openapi-v1.0.1.yaml` (升 v1.0.0 → v1.0.1, per 1f3c94d commit)
 > - `proto/cats/v1/common.proto` `message ErrorBody` 3 字段 (per 1f3c94d commit)
-> - `proto/cats/v1/common.proto` `enum ErrorCode` 28 条 (per 1f3c94d commit)
+> - `proto/cats/v1/common.proto` `enum ErrorCode` 27 条唯一 (per 1f3c94d commit)
 
-- `api/openapi/cats-openapi-v1.0.1.yaml`: `components/schemas/ErrorBody.error` enum 字段必须枚举本表 §3 全部 28 条值
+- `api/openapi/cats-openapi-v1.0.1.yaml`: `components/schemas/ErrorBody.error` enum 字段必须枚举本表 §3 全部 27 条唯一值
 - `proto/cats/v1/auth.proto` 等业务 proto: gRPC `code` + `details` 必须与 §2.2 12 状态映射一致 (v1.0.1 升 9 → 12 状态)
-- `proto/cats/v1/common.proto` `enum ErrorCode` 28 条 SCREAMING_SNAKE_CASE: INVALID_REQUEST=1, INVALID_PAYLOAD=2, INVALID_HEADER=3, INVALID_QUERY=4, UNSUPPORTED_VERSION=5, INVALID_CREDENTIALS=10, INVALID_TOKEN=11, TOKEN_EXPIRED=12, TOKEN_REVOKED=13, INVALID_TOKEN_TYPE=14, MISSING_AUTHORIZATION=15, INVALID_AUTHORIZATION_SCHEME=16, USER_INACTIVE=17, USER_NOT_FOUND=20, TOKEN_NOT_FOUND=21, RESOURCE_NOT_FOUND=22, USERNAME_CONFLICT=23, EMAIL_CONFLICT=24, TOKEN_ALREADY_REVOKED=25, RATE_LIMITED=30, QUOTA_EXCEEDED=31, SERVER_ERROR=40, SERVER_MISCONFIGURED=41, DEPENDENCY_UNAVAILABLE=42, DEPENDENCY_TIMEOUT=43, PASSWORD_MISMATCH=50, OPERATION_NOT_PERMITTED=51
+- `proto/cats/v1/common.proto` `enum ErrorCode` 27 条唯一 SCREAMING_SNAKE_CASE: INVALID_REQUEST=1, INVALID_PAYLOAD=2, INVALID_HEADER=3, INVALID_QUERY=4, UNSUPPORTED_VERSION=5, INVALID_CREDENTIALS=10, INVALID_TOKEN=11, TOKEN_EXPIRED=12, TOKEN_REVOKED=13, INVALID_TOKEN_TYPE=14, MISSING_AUTHORIZATION=15, INVALID_AUTHORIZATION_SCHEME=16, USER_INACTIVE=17, USER_NOT_FOUND=20, TOKEN_NOT_FOUND=21, RESOURCE_NOT_FOUND=22, USERNAME_CONFLICT=23, EMAIL_CONFLICT=24, TOKEN_ALREADY_REVOKED=25, RATE_LIMITED=30, QUOTA_EXCEEDED=31, SERVER_ERROR=40, SERVER_MISCONFIGURED=41, DEPENDENCY_UNAVAILABLE=42, DEPENDENCY_TIMEOUT=43, PASSWORD_MISMATCH=50, OPERATION_NOT_PERMITTED=51
 
 ### 6.4 监控告警引用 (v1.0.1 同步 4 alertmanager rules 实证, per 1d8926d)
 
