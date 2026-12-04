@@ -1,0 +1,47 @@
+/**
+ * apps/cats-client/src/lib/toon-tokens.css
+ * 美漫 3 渲 2 专用设计 Token
+ *
+ * 规格: doc/02-基础设计/UI/CATs_UI-UX设计书 §2.5（风格指南）/ §7（设计 Token）
+ * **这是 toon-tokens.css 与设计书的唯一同步点** ——
+ * 颜色与量化值只在两处出现：这里的 CSS 变量，和 TS 侧的 TOON / TOON_SPEC 常量。
+ * 改任何一处, 必须同步另一处, 否则 3D 画面与文档会各说各话。
+ *
+ * 用法: 在 main.ts 里 import 一次即可全局生效。
+ */
+
+:root {
+  /* ---- 色板（10 条）---- */
+  --toon-primary: #2d6cdf;   /* 主色 —— 项目主体 */
+  --toon-success: #1f9d55;   /* 完成 —— 任务状态 completed */
+  --toon-info: #3fa9f5;      /* 进行中 —— 任务状态 in_progress */
+  --toon-warning: #e0a055;   /* 待 QA —— 任务状态 qa_blocked */
+  --toon-danger: #d04a3a;    /* 阻塞 —— 任务状态 blocked */
+  --toon-term: #8e80ff;      /* 术语高亮 */
+  --toon-ink: #101014;       /* 墨线 —— 描边 / 分格边框 / 强调文字 */
+  --toon-paper: #f4efe4;     /* 纸底 —— 网点背景底色 */
+  --toon-highlight: #fff3d6; /* 高光 —— 色阶亮部偏色 */
+  --toon-idle: #9aa3b2;      /* 待处理 —— 任务状态 pending */
+
+  /* ---- 渲染量化参数 ---- */
+  /* 色阶档数与亮度比例: 暗 35% / 中 68% / 亮 100% */
+  --toon-cel-steps: 3;
+  --toon-cel-shadow: 0.35;
+  --toon-cel-mid: 0.68;
+
+  /* 描边外扩量占物体尺度的比例（旧口径，仅保留供文档对照；实现已改为屏幕像素制）*/
+  --toon-outline-ratio: 0.025;
+  /* 描边宽度（屏幕像素）—— 实现按视深度缩放，屏幕宽度恒定 */
+  --toon-outline-px: 3;
+
+  /* 漫画分格四角切角尺寸 px */
+  --toon-panel-cut: 22px;
+
+  /* 半调网点: 点径 px / 间距 px / 不透明度 */
+  --toon-halftone-dot: 3px;
+  --toon-halftone-gap: 6px;
+  --toon-halftone-alpha: 0.12;
+
+  /* 漫画分格边框宽度 px */
+  --toon-panel-border: 4px;
+}
