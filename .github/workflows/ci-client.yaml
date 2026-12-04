@@ -1,0 +1,63 @@
+name: ci-client
+
+# CATs 桌面客户端 (Svelte 5 + Tauri) 的前端门禁
+#
+# 为什么需要独立 workflow: 此前 8 个 CI workflow 全是 Rust 后端的,
+# 客户端**零 CI 覆盖** —— 前端能 check / build / 3D 视口能渲染, 此前没有任何自动化证明过。
+#
+# 本 workflow 覆盖:
+#   1. svelte-check   —— 类型与模板诊断
+#   2. vite build     —— 产物可构建
+#   3. probe:3d       —— 3渲2 的 3D 视口真的按规格渲染 (描边/色阶/网点/分格/诚实标注)
+#   4. check:tokens   —— 设计书 §2.5/§7.4 与实现 CSS 令牌零漂移
+
+on:
+  push:
+    branches: [dev, main]
+    paths:
+      - "apps/cats-client/**"
+      - "doc/02-基础设计/UI/CATs_UI-UX设计书_v1.0.md"
+      - ".github/workflows/ci-client.yaml"
+  pull_request:
+    paths:
+      - "apps/cats-client/**"
+      - "doc/02-基础设计/UI/CATs_UI-UX设计书_v1.0.md"
+      - ".github/workflows/ci-client.yaml"
+
+jobs:
+  client:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: apps/cats-client/package-lock.json
+
+      # 探针用系统 Chrome (channel: 'chrome')，GitHub runner 已预装，
+      # 因此不必下载 Playwright 自带的 chromium —— 省掉 ~150MB 与几分钟。
+      - name: Install dependencies
+        working-directory: apps/cats-client
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
+        run: npm ci
+
+      - name: svelte-check (types)
+        working-directory: apps/cats-client
+        run: npm run check
+
+      - name: vite build
+        working-directory: apps/cats-client
+        run: npm run build
+
+      - name: 3D 视口验收探针 (美漫 3 渲 2)
+        working-directory: apps/cats-client
+        run: npm run probe:3d
+
+      - name: 设计书 ↔ 实现 令牌一致性
+        working-directory: apps/cats-client
+        run: npm run check:tokens

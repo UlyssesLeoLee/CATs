@@ -10,7 +10,10 @@
   import TmPage from "./routes/TmPage.svelte";
   import TasksPage from "./routes/TasksPage.svelte";
 
-  let { children } = $props();
+  // children 可选: App 内部按路由自行渲染页面, children 并不被使用。
+  // 给它默认值 → $$ComponentProps 里它是可选的, mount(App, {target, props:{}}) 才成立
+  // (Svelte 5 的 mount() 要求 props 字段, 且必填 prop 不能传空对象)。
+  let { children = undefined }: { children?: unknown } = $props();
 
   // 本地 $state + $effect: hashchange → 写入 routeName, 模板读 routeName.
   // 备用保险: navVersion 计数, 每次 hashchange ++ 用于 {#key} 强制重渲,
@@ -24,11 +27,20 @@
         ? location.hash.slice(1)
         : location.hash;
       const [path] = cleaned.split("?");
-      routeName = path || "login";
+      // 归一化: hash 路由是 "#/projects" → 去掉 # 得 "/projects" → 必须再去掉前导 "/"
+      // 才等于路由名 "projects"。
+      // 漏掉这一步的后果: routeName 恒为 "/projects", 模板里的 `routeName === "projects"`
+      // 永远不成立 → 点任何菜单都落回 LoginPage（客户端导航整体失效）。
+      const name = path.replace(/^\/+/, "") || "login";
+      // query 在 hash 之后（"#/translate?project_id=xxx"）—— 必须从 hash 里取,
+      // 页面（TranslatePage 等）靠 route.current.params 读它。
+      const qIdx = path.indexOf("?");
+      const query = qIdx >= 0 ? path.slice(qIdx + 1) : "";
+      routeName = name;
       navVersion += 1;
       route.current = {
-        name: routeName,
-        params: new URLSearchParams(),
+        name,
+        params: new URLSearchParams(query),
       };
     };
     window.addEventListener("hashchange", update);

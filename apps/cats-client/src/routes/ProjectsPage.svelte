@@ -3,17 +3,29 @@
   import {
     createProject,
     getOfflineStatus,
+    listLocalGlossaryEntries,
+    listLocalTasks,
     listProjects,
     syncOfflineQueue,
+    type LocalGlossaryEntry,
+    type LocalTask,
     type OfflineStatus,
     type Project,
   } from "../lib/api";
   import { navigate } from "../lib/router.svelte";
+  import ToonViewport from "../lib/ToonViewport.svelte";
+  import { SAMPLE_SPACE } from "../lib/space3d";
 
   let projects = $state<Project[]>([]);
+  let tasks = $state<LocalTask[]>([]);
+  let terms = $state<LocalGlossaryEntry[]>([]);
   let status = $state<OfflineStatus | null>(null);
   let busy = $state(false);
   let errorMsg = $state<string | null>(null);
+
+  // 3D 空间视口的数据源: live = 真实 API；sample = 示例数据（界面必须标注）
+  let spaceMode = $state<"live" | "sample">("live");
+  let liveHasData = $state(false);
 
   // 创建项目表单
   let newName = $state("");
@@ -28,9 +40,17 @@
     busy = true;
     errorMsg = null;
     try {
-      const [list, st] = await Promise.all([listProjects(), getOfflineStatus()]);
+      const [list, st, t, g] = await Promise.all([
+        listProjects(),
+        getOfflineStatus(),
+        listLocalTasks({ limit: 200 }),
+        listLocalGlossaryEntries({ limit: 200 }),
+      ]);
       projects = list.projects;
-      status = st;
+      tasks = t.tasks ?? [];
+      terms = g.entries ?? [];
+      liveHasData = projects.length > 0 || tasks.length > 0 || terms.length > 0;
+      if (liveHasData && spaceMode === "sample") spaceMode = "live";
     } catch (e: unknown) {
       errorMsg = String(e);
     } finally {
@@ -85,9 +105,10 @@
   }
 
   function openTranslate(project: Project) {
-    // MVP: 跳到翻译页 + 简单把项目名带到 URL query
-    location.hash = `#/translate?project_id=${encodeURIComponent(project.id)}`;
-    navigate("translate");
+    // MVP: 跳到翻译页 + 把项目名带到 URL query
+    // 只调 navigate（它自己写 hash 并触发 hashchange）—— 不要再先写 location.hash
+    // 再调 navigate，那会把 query 覆盖掉。
+    navigate("translate", `project_id=${encodeURIComponent(project.id)}`);
   }
 </script>
 
@@ -113,6 +134,24 @@
   {#if errorMsg}
     <p class="error">{errorMsg}</p>
   {/if}
+
+  <div class="space">
+    <ToonViewport
+      projects={spaceMode === "sample" ? SAMPLE_SPACE.projects : projects}
+      tasks={spaceMode === "sample" ? SAMPLE_SPACE.tasks : tasks}
+      terms={spaceMode === "sample" ? SAMPLE_SPACE.terms : terms}
+      mode={spaceMode}
+    />
+    {#if !liveHasData}
+      <button
+        class="sample-toggle"
+        data-testid="toon-sample-toggle"
+        onclick={() => (spaceMode = spaceMode === "sample" ? "live" : "sample")}
+      >
+        {spaceMode === "sample" ? "看真实数据" : "看示例空间"}
+      </button>
+    {/if}
+  </div>
 
   <div class="grid">
     <div class="list">
@@ -191,6 +230,16 @@
   .status .last {
     color: #64748b;
     font-size: 0.75rem;
+  }
+  .space {
+    margin-bottom: 1.25rem;
+  }
+  .sample-toggle {
+    margin-top: 0.5rem;
+    background: #e0a055;
+    color: #101014;
+    border: 2px solid #101014;
+    font-weight: 700;
   }
   .grid {
     display: grid;
