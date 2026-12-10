@@ -9,7 +9,9 @@ name: ci-client
 #   1. svelte-check   —— 类型与模板诊断
 #   2. vite build     —— 产物可构建
 #   3. probe:3d       —— 3渲2 的 3D 视口真的按规格渲染 (描边/色阶/网点/分格/诚实标注)
-#   4. check:tokens   —— 设计书 §2.5/§7.4 与实现 CSS 令牌零漂移
+#   4. probe:toon     —— 2D 界面真的按 §2.5.2.1 界面六要素渲染 (墨线/硬投影/直角/网点纸底/粗标题)
+#   5. check:tokens   —— 设计书 §2.5/§7.4 与实现 CSS 令牌零漂移
+#   6. check:toon     —— 换肤门禁: 组件禁字面色值 + --toon-* token 引用完整性
 
 on:
   push:
@@ -58,6 +60,14 @@ jobs:
         working-directory: apps/cats-client
         run: npm run probe:3d
 
+      - name: 2D 界面验收探针 (美漫 3 渲 2 · 全域换肤)
+        working-directory: apps/cats-client
+        run: npm run probe:toon
+
       - name: 设计书 ↔ 实现 令牌一致性
         working-directory: apps/cats-client
         run: npm run check:tokens
+
+      - name: 美漫 3 渲 2 换肤门禁 (禁字面色值 + token 引用完整性)
+        working-directory: apps/cats-client
+        run: npm run check:toon

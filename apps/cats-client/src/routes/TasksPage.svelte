@@ -26,19 +26,27 @@
   const STATUS_FLOW = ["pending", "running", "completed", "failed", "cancelled"] as const;
   type Status = (typeof STATUS_FLOW)[number];
 
-  function statusColor(s: string): string {
+  /**
+   * 状态 → 徽标修饰类。
+   * 归一规则与设计书 §2.5.4 一致: failed / error / cancelled 归入 blocked(异常态),
+   * 其余未知字面量归入 pending —— 不得把失败当成"还没开始"。
+   */
+  function statusClass(s: string): string {
     switch (s) {
       case "running":
-        return "#1d4ed8";
+      case "in_progress":
+        return "toon-badge--in-progress";
       case "completed":
       case "succeeded":
-        return "#16a34a";
+        return "toon-badge--completed";
       case "failed":
-        return "#b91c1c";
+      case "error":
       case "cancelled":
-        return "#64748b";
+        return "toon-badge--blocked";
+      case "qa_blocked":
+        return "toon-badge--qa";
       default:
-        return "#ca8a04";
+        return "toon-badge--pending";
     }
   }
 
@@ -109,56 +117,58 @@
   }
 </script>
 
-<section class="tasks-page">
-  <header class="bar">
-    <h1>任务列表 (切片 D)</h1>
+<section class="toon-page">
+  <header class="toon-bar">
+    <h1 class="toon-title">任务列表 (切片 D)</h1>
     <div class="nav-links">
-      <a href="#/translate">翻译</a>
-      <a href="#/tm">TM</a>
-      <a href="#/glossary">术语</a>
-      <a href="#/projects">项目</a>
+      <a class="toon-a" href="#/translate">翻译</a>
+      <a class="toon-a" href="#/tm">TM</a>
+      <a class="toon-a" href="#/glossary">术语</a>
+      <a class="toon-a" href="#/projects">项目</a>
     </div>
   </header>
 
-  <p class="notice">
-    ⓘ 当前实现: <code>POST /v1/tasks</code> dispatch 成功后写入
+  <p class="toon-notice">
+    ⓘ 当前实现: <code class="toon-code">POST /v1/tasks</code> dispatch 成功后写入
     <strong>{runtimeMode.isTauri() ? "本地 SQLite" : "会话状态"}</strong>。
     真 SSE 推送由 task-service 提供, 但 BFF 未代理 (M2 范畴) — 进度靠本地
-    5 秒轮询 + 手动 <code>markStatus</code> 模拟. 等 BFF 升级后自动接入.
+    5 秒轮询 + 手动 <code class="toon-code">markStatus</code> 模拟. 等 BFF 升级后自动接入.
   </p>
 
   {#if errorMsg}
-    <p class="error">{errorMsg}</p>
+    <p class="toon-error">{errorMsg}</p>
   {/if}
 
   <div class="grid">
     <!-- 左: 任务列表 -->
-    <div class="task-list">
+    <div class="toon-panel task-list">
       <div class="list-header">
-        <h2>已派发 ({tasks.length})</h2>
-        <button onclick={refresh} disabled={busy}>{busy ? "…" : "刷新"}</button>
+        <h2 class="toon-heading">已派发 ({tasks.length})</h2>
+        <button class="toon-btn toon-btn--sm" onclick={refresh} disabled={busy}>
+          {busy ? "…" : "刷新"}
+        </button>
       </div>
       {#if tasks.length === 0}
-        <p class="placeholder">尚未派发任何任务 — 去 <a href="#/translate">翻译页</a> 发起</p>
+        <p class="toon-empty">尚未派发任何任务 — 去 <a class="toon-a" href="#/translate">翻译页</a> 发起</p>
       {:else}
-        <ul>
+        <ul class="toon-list">
           {#each tasks as t (t.task_id)}
             <li>
               <button
-                class="task-row"
-                class:active={selectedTaskId === t.task_id}
+                class="toon-row"
+                class:toon-row--active={selectedTaskId === t.task_id}
                 onclick={() => selectTask(t)}
               >
                 <div class="row-1">
-                  <span class="status" style="background: {statusColor(t.status)}">
+                  <span class="toon-badge {statusClass(t.status)}">
                     {t.status}
                   </span>
-                  <code class="tid">{truncate(t.task_id, 12)}</code>
+                  <code class="toon-code tid">{truncate(t.task_id, 12)}</code>
                 </div>
                 <div class="row-2">{truncate(t.source_text, 60)}</div>
                 <div class="row-3">
-                  <span class="proj">{truncate(t.project_id, 16)}</span>
-                  <span class="time">{t.updated_at}</span>
+                  <span>{truncate(t.project_id, 16)}</span>
+                  <span class="toon-meta">{t.updated_at}</span>
                 </div>
               </button>
             </li>
@@ -168,25 +178,25 @@
     </div>
 
     <!-- 右: 详情 + 事件流 -->
-    <div class="task-detail">
+    <div class="toon-panel task-detail">
       {#if !selectedTaskId}
-        <p class="placeholder">点击左侧任务查看详情与事件流</p>
+        <p class="toon-empty">点击左侧任务查看详情与事件流</p>
       {:else}
         {@const selected = tasks.find((t) => t.task_id === selectedTaskId)}
         {#if selected}
           <div class="detail-header">
-            <h2>任务详情</h2>
-            <code>{selected.task_id}</code>
+            <h2 class="toon-heading">任务详情</h2>
+            <code class="toon-code">{selected.task_id}</code>
           </div>
           <dl>
             <dt>状态</dt>
             <dd>
-              <span class="status" style="background: {statusColor(selected.status)}">
+              <span class="toon-badge {statusClass(selected.status)}">
                 {selected.status}
               </span>
             </dd>
             <dt>项目</dt>
-            <dd><code>{selected.project_id}</code></dd>
+            <dd><code class="toon-code">{selected.project_id}</code></dd>
             <dt>源文</dt>
             <dd class="src">{selected.source_text}</dd>
             {#if selected.target_text}
@@ -198,10 +208,10 @@
           </dl>
 
           <div class="actions">
-            <span class="label">手动推进状态:</span>
+            <span class="toon-meta label">手动推进状态:</span>
             {#each STATUS_FLOW as s (s)}
               <button
-                class="action"
+                class="toon-btn toon-btn--sm"
                 disabled={selected.status === s}
                 onclick={() => markStatus(selected.task_id, s)}
               >
@@ -210,22 +220,22 @@
             {/each}
           </div>
 
-          <h3>事件流 ({selectedEvents.length})</h3>
+          <h3 class="toon-sub">事件流 ({selectedEvents.length})</h3>
           {#if loadingEvents}
-            <p class="placeholder">载入事件…</p>
+            <p class="toon-empty">载入事件…</p>
           {:else if selectedEvents.length === 0}
-            <p class="placeholder">无事件</p>
+            <p class="toon-empty">无事件</p>
           {:else}
-            <ol class="events">
+            <ol class="toon-list events">
               {#each selectedEvents as e (e.event_id)}
                 {@const p = parsePayload(e.payload_json)}
-                <li>
-                  <span class="ev-type" style="color: {statusColor(e.event_type)}">
+                <li class="toon-card">
+                  <span class="toon-badge {statusClass(e.event_type)}">
                     {e.event_type}
                   </span>
-                  <span class="ev-time">{e.recorded_at}</span>
+                  <span class="toon-meta ev-time">{e.recorded_at}</span>
                   {#if p}
-                    <pre class="ev-payload">{JSON.stringify(p, null, 2)}</pre>
+                    <pre class="toon-pre ev-payload">{JSON.stringify(p, null, 2)}</pre>
                   {/if}
                 </li>
               {/each}
@@ -238,175 +248,91 @@
 </section>
 
 <style>
-  .tasks-page {
-    padding: 1.5rem;
-    max-width: 1400px;
-    margin: 0 auto;
-  }
-  .bar {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 0.75rem;
-  }
-  h1 {
-    margin: 0;
-    font-size: 1.4rem;
-  }
-  h2 {
-    font-size: 1rem;
-    margin: 0;
-  }
-  h3 {
-    font-size: 0.95rem;
-    margin: 1rem 0 0.5rem 0;
-  }
+  /* 美漫 3 渲 2 —— 颜色一律来自 --toon-* token（规格见 UI/UX 设计书 §2.5 / §7.4）。
+     本文件不出现任何字面色值 —— 门禁 tools/check-toon-usage.mjs 强制。 */
   .nav-links {
     display: flex;
     gap: 1rem;
     font-size: 0.85rem;
   }
-  .nav-links a {
-    color: #0f172a;
-    text-decoration: none;
-    padding: 0.25rem 0.5rem;
-    border-radius: 3px;
-  }
-  .nav-links a:hover {
-    background: #e2e8f0;
-  }
-  .notice {
-    background: #fef3c7;
-    border: 1px solid #fde68a;
-    padding: 0.75rem 1rem;
-    border-radius: 4px;
-    font-size: 0.8rem;
-    color: #78350f;
-    margin: 0 0 1rem 0;
-  }
-  .notice code {
-    background: #fde68a;
-    padding: 0.05rem 0.3rem;
-    border-radius: 2px;
-    font-size: 0.75rem;
-  }
-  .error {
-    color: #b91c1c;
-    font-size: 0.85rem;
-    background: #fee2e2;
-    padding: 0.5rem;
-    border-radius: 4px;
-  }
+
   .grid {
     display: grid;
     grid-template-columns: 1fr 1.5fr;
     gap: 1.5rem;
+    align-items: start;
   }
-  .task-list,
-  .task-detail {
-    background: #fff;
-    padding: 1rem;
-    border: 1px solid #e2e8f0;
-    border-radius: 4px;
-  }
+
   .list-header {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    margin-bottom: 0.5rem;
+    margin-bottom: 0.6rem;
   }
-  ul {
-    list-style: none;
-    padding: 0;
+
+  .list-header .toon-heading {
     margin: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 0.4rem;
   }
-  .task-row {
-    width: 100%;
-    text-align: left;
-    background: #f8fafc;
-    border: 1px solid #e2e8f0;
-    border-radius: 4px;
-    padding: 0.5rem 0.75rem;
-    cursor: pointer;
-    font: inherit;
-  }
-  .task-row:hover {
-    background: #f1f5f9;
-  }
-  .task-row.active {
-    background: #dbeafe;
-    border-color: #1d4ed8;
-  }
+
   .row-1 {
     display: flex;
     align-items: center;
     gap: 0.5rem;
-    margin-bottom: 0.2rem;
+    margin-bottom: 0.25rem;
   }
+
   .row-2 {
     font-size: 0.85rem;
-    color: #334155;
-    margin-bottom: 0.2rem;
+    color: var(--toon-text);
+    margin-bottom: 0.25rem;
   }
+
   .row-3 {
     display: flex;
     justify-content: space-between;
     font-size: 0.75rem;
-    color: #64748b;
+    color: var(--toon-text-muted);
   }
-  .status {
-    color: #fff;
-    padding: 0.1rem 0.5rem;
-    border-radius: 3px;
-    font-size: 0.75rem;
-    font-weight: 600;
-  }
-  .tid {
-    font-size: 0.78rem;
-    color: #475569;
-  }
-  .placeholder {
-    color: #94a3b8;
-    font-size: 0.85rem;
-  }
-  .placeholder a {
-    color: #1d4ed8;
-  }
+
   .detail-header {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    margin-bottom: 0.5rem;
+    margin-bottom: 0.6rem;
   }
-  .detail-header code {
-    font-size: 0.78rem;
-    color: #475569;
+
+  .detail-header .toon-heading {
+    margin: 0;
   }
+
   dl {
     display: grid;
     grid-template-columns: 6rem 1fr;
-    gap: 0.4rem 0.75rem;
+    gap: 0.5rem 0.75rem;
     font-size: 0.85rem;
     margin: 0;
   }
+
   dt {
-    color: #64748b;
+    color: var(--toon-text-muted);
+    font-weight: 700;
   }
+
   dd {
     margin: 0;
-    color: #1e293b;
+    color: var(--toon-text);
   }
+
   .src {
     white-space: pre-wrap;
-    background: #f8fafc;
+    background: var(--toon-surface-2);
+    border: var(--toon-line-width) solid var(--toon-ink);
+    border-radius: var(--toon-radius);
     padding: 0.5rem;
-    border-radius: 3px;
     font-family: ui-monospace, monospace;
     font-size: 0.82rem;
   }
+
   .actions {
     margin: 1rem 0;
     display: flex;
@@ -414,67 +340,23 @@
     gap: 0.4rem;
     flex-wrap: wrap;
   }
+
   .label {
-    color: #64748b;
-    font-size: 0.8rem;
     margin-right: 0.4rem;
   }
-  .action {
-    padding: 0.3rem 0.7rem;
-    font-size: 0.78rem;
-    background: #fff;
-    color: #1e293b;
-    border: 1px solid #cbd5e1;
-  }
-  .action:hover:not(:disabled) {
-    background: #f1f5f9;
-  }
-  .action:disabled {
-    opacity: 0.5;
-    cursor: not-allowed;
-  }
+
   .events {
-    list-style: none;
-    padding: 0;
-    margin: 0;
+    gap: 0.6rem;
+  }
+
+  .events li {
     display: flex;
     flex-direction: column;
-    gap: 0.5rem;
+    gap: 0.35rem;
+    align-items: flex-start;
   }
-  .events li {
-    background: #f8fafc;
-    border: 1px solid #e2e8f0;
-    border-radius: 3px;
-    padding: 0.5rem;
-    font-size: 0.82rem;
-  }
-  .ev-type {
-    font-weight: 600;
-    margin-right: 0.5rem;
-  }
-  .ev-time {
-    color: #64748b;
-    font-size: 0.75rem;
-  }
+
   .ev-payload {
-    margin: 0.4rem 0 0 0;
-    padding: 0.4rem;
-    background: #fff;
-    border-radius: 2px;
-    font-size: 0.75rem;
-    overflow-x: auto;
-  }
-  button {
-    padding: 0.4rem 0.8rem;
-    background: #0f172a;
-    color: #fff;
-    border: 0;
-    border-radius: 4px;
-    font-size: 0.85rem;
-    cursor: pointer;
-  }
-  button:disabled {
-    opacity: 0.6;
-    cursor: not-allowed;
+    align-self: stretch;
   }
 </style>
