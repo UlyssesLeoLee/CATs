@@ -92,7 +92,9 @@ function findLiteralColors(text) {
     while ((m = decl.exec(line)) !== null) {
       const value = m[2];
       for (const name of NAMED_COLORS) {
-        const re = new RegExp(`(?<![\w-])${name}(?![\w-])`, "i");
+        // 注意：反斜杠必须写成 \\w —— 模板字符串里 "\w" 会被 JS 吞成 "w"，
+        // 于是 "grayscale" 内含的 "gray" 会被误判成具名色（真 bug，已被子车道抓出）。
+        const re = new RegExp(`(?<![\\w-])${name}(?![\\w-])`, "i");
         if (re.test(value)) {
           const kw = value.trim().toLowerCase();
           if (!COLOR_KEYWORDS.has(kw)) {
@@ -147,6 +149,7 @@ const CLEAN_SAMPLE = `
     color: var(--toon-text);
     background: color-mix(in srgb, var(--toon-primary) 12%, var(--toon-surface));
     border-color: transparent;
+    -moz-osx-font-smoothing: grayscale;
   }
 `;
 
@@ -170,6 +173,14 @@ function selfTest() {
     );
   }
 
+  // 回归锁: "grayscale" 内含 "gray" —— 词边界必须正确，否则误报具名色
+  const grayHit = findLiteralColors("  a { font-smoothing: grayscale; }");
+  if (grayHit.length !== 0) {
+    problems.push(
+      `探测器误报：grayscale 被当成具名色 gray（模板字符串里 "\\w" 被吞成 "w" 的老 bug）→ ${grayHit.length} 处`,
+    );
+  }
+
   const tokens = findUsedTokens(CLEAN_SAMPLE);
   if (!tokens.has("--toon-text") || !tokens.has("--toon-primary")) {
     problems.push(`token 提取失灵：拿到 ${[...tokens].join(", ")}`);
@@ -178,7 +189,7 @@ function selfTest() {
   console.log("探测器自检\n");
   if (problems.length === 0) {
     console.log("  ✓ 脏样本被正确检出（hex / color-fn / named 三类）");
-    console.log("  ✓ 干净样本零误报");
+    console.log("  ✓ 干净样本零误报（含 grayscale 词边界回归锁）");
     console.log("  ✓ token 提取正常");
     console.log("\n结论: 探测器可用");
     return 0;
