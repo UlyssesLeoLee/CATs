@@ -8,3 +8,7 @@ gen/
 Cargo.lock
 node_modules/
 dist/
+# pnpm-lock.yaml — 本仓客户端用 npm（package-lock.json 已入库, CI 跑 npm ci）
+# pnpm 装出的 node_modules 布局会让 vite 解析不到 three（构建直接失败）,
+# 且该 lockfile 会把工作区弄成 dirty（挡住 git-sweep / GitConverge 的门槛）
+pnpm-lock.yaml

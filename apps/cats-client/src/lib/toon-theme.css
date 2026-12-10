@@ -1,0 +1,470 @@
+/**
+ * apps/cats-client/src/lib/toon-theme.css
+ * 美漫 3 渲 2 · 全局界面主题层（2D UI）
+ *
+ * 规格: doc/02-基础设计/UI/CATs_UI-UX设计书 §2.5（美漫 3 渲 2）/ §7.4（--toon-* token）
+ *
+ * 三层分工（也是"颜色只写一次"的落地方式）:
+ *   · toon-tokens.css —— **只放取值**：颜色 / 量化参数，唯一允许出现字面色值的地方
+ *   · toon-theme.css —— **只放组合样式**：类，全部引用 var(--toon-*)，自身不出现字面色值
+ *   · 组件内 <style> —— 只做布局，不许出现字面色值（门禁 tools/check-toon-usage.mjs 强制）
+ *
+ * 漫画视觉七要素（与 §2.5 逐条对应）:
+ *   1. 墨线 —— 所有面都是硬边黑线（--toon-ink）：主面 4px，次级面 2px
+ *   2. 硬投影 —— 实心偏移投影、**无模糊**，贴纸浮起感
+ *   3. 平涂 —— 无渐变，色块直接落
+ *   4. 网点纸底 —— 画布 = 纸底 + 半调网点
+ *   5. 直角 —— --toon-radius = 0
+ *   6. 粗标题 —— 标题重字重 + 字距
+ *   7. 分格切角 —— 主面板用 --toon-panel-cut 切角（见 .toon-panel--cut）
+ *
+ * 对比度纪律（§12 的底线，不得为了"更像漫画"而破）:
+ *   · 正文/次要文字一律落在 --toon-surface 上，用 --toon-text / --toon-text-muted
+ *   · 饱和色只做**浅色底纹 / 边框 / 强调**，文字仍用墨色 —— 浅底 + 墨字 ≥ 5:1
+ *   · 白色文字（--toon-on-fill）只允许压在 --toon-primary / --toon-danger 上
+ */
+
+/* ==========================================================================
+ * 画布
+ * ======================================================================== */
+
+html {
+  font-size: 14px;
+}
+
+body {
+  margin: 0;
+  font-family: "Inter", -apple-system, "Segoe UI", "PingFang SC", "Hiragino Sans",
+    "Noto Sans CJK SC", "Microsoft YaHei", sans-serif;
+  color: var(--toon-text);
+  background-color: var(--toon-paper);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* 纸底 + 半调网点 —— 漫画印刷质感 */
+.toon-paper {
+  background-color: var(--toon-paper);
+  background-image: radial-gradient(
+    circle at center,
+    color-mix(in srgb, var(--toon-ink) calc(var(--toon-halftone-alpha) * 100%), transparent) 0,
+    color-mix(in srgb, var(--toon-ink) calc(var(--toon-halftone-alpha) * 100%), transparent)
+      var(--toon-halftone-dot),
+    transparent var(--toon-halftone-dot)
+  );
+  background-size: var(--toon-halftone-gap) var(--toon-halftone-gap);
+}
+
+/* ==========================================================================
+ * 版面
+ * ======================================================================== */
+
+.toon-page {
+  padding: 1.5rem;
+  max-width: 1400px;
+  margin: 0 auto;
+}
+
+.toon-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+/* 粗标题：重字重 + 字距，漫画标题字的感觉 */
+.toon-title {
+  margin: 0;
+  font-size: 1.45rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: var(--toon-text);
+}
+
+.toon-heading {
+  margin: 0 0 0.75rem;
+  font-size: 1rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  color: var(--toon-text);
+}
+
+.toon-sub {
+  margin: 1rem 0 0.5rem;
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--toon-text);
+}
+
+/* 小标签（漫画旁白式） */
+.toon-kicker {
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--toon-text-muted);
+}
+
+.toon-meta {
+  font-size: 0.75rem;
+  color: var(--toon-text-muted);
+}
+
+.toon-empty {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--toon-text-muted);
+}
+
+.toon-divider {
+  border: 0;
+  border-top: var(--toon-line-width) solid var(--toon-ink);
+  margin: 1rem 0;
+}
+
+/* ==========================================================================
+ * 面板 / 卡片
+ * ======================================================================== */
+
+/* 主面：4px 墨线 + 4px 硬投影 */
+.toon-panel {
+  background: var(--toon-surface);
+  border: var(--toon-panel-border) solid var(--toon-ink);
+  border-radius: var(--toon-radius);
+  box-shadow:
+    var(--toon-shadow-offset) var(--toon-shadow-offset) 0 var(--toon-ink);
+  padding: 1rem;
+}
+
+/* 次级面：2px 墨线 + 2px 硬投影 */
+.toon-card {
+  background: var(--toon-surface);
+  border: var(--toon-line-width) solid var(--toon-ink);
+  border-radius: var(--toon-radius);
+  box-shadow:
+    calc(var(--toon-shadow-offset) * 0.5) calc(var(--toon-shadow-offset) * 0.5) 0
+      var(--toon-ink);
+  padding: 0.75rem;
+}
+
+/* 主面切角 —— 漫画分格的印刷切口（clip-path 切角，直边墨线保留） */
+.toon-panel--cut {
+  clip-path: polygon(
+    var(--toon-panel-cut) 0,
+    100% 0,
+    100% calc(100% - var(--toon-panel-cut)),
+    calc(100% - var(--toon-panel-cut)) 100%,
+    0 100%,
+    0 var(--toon-panel-cut)
+  );
+}
+
+/* ==========================================================================
+ * 按钮
+ * ======================================================================== */
+
+.toon-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.45rem 0.9rem;
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: var(--toon-text);
+  background: var(--toon-surface);
+  border: var(--toon-line-width) solid var(--toon-ink);
+  border-radius: var(--toon-radius);
+  box-shadow:
+    calc(var(--toon-shadow-offset) * 0.5) calc(var(--toon-shadow-offset) * 0.5) 0
+      var(--toon-ink);
+  cursor: pointer;
+  transition:
+    transform 120ms ease-out,
+    box-shadow 120ms ease-out;
+}
+
+.toon-btn:hover:not(:disabled) {
+  transform: translate(-1px, -1px);
+  box-shadow:
+    calc(var(--toon-shadow-offset) * 0.75) calc(var(--toon-shadow-offset) * 0.75) 0
+      var(--toon-ink);
+}
+
+.toon-btn:active:not(:disabled) {
+  transform: translate(2px, 2px);
+  box-shadow: 0 0 0 var(--toon-ink);
+}
+
+.toon-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+/* 主按钮：实心主色 + 白字（对比度 4.9:1） */
+.toon-btn--primary {
+  background: var(--toon-primary);
+  color: var(--toon-on-fill);
+}
+
+/* 危险按钮：实心危险色 + 白字（对比度 4.85:1） */
+.toon-btn--danger {
+  background: var(--toon-danger);
+  color: var(--toon-on-fill);
+}
+
+/* 次要按钮：纸白底 + 墨线（描边式） */
+.toon-btn--ghost {
+  background: var(--toon-surface);
+  color: var(--toon-text);
+}
+
+/* 强调按钮：警示色底 + 墨字（浅底高对比） */
+.toon-btn--accent {
+  background: var(--toon-warning);
+  color: var(--toon-text);
+}
+
+.toon-btn--sm {
+  padding: 0.25rem 0.55rem;
+  font-size: 0.75rem;
+}
+
+/* 文字链按钮（不占位） */
+.toon-link {
+  color: var(--toon-primary);
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* ==========================================================================
+ * 表单
+ * ======================================================================== */
+
+.toon-label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--toon-text);
+}
+
+.toon-input,
+.toon-textarea,
+.toon-select {
+  padding: 0.5rem;
+  font: inherit;
+  font-size: 0.9rem;
+  color: var(--toon-text);
+  background: var(--toon-surface);
+  border: var(--toon-line-width) solid var(--toon-ink);
+  border-radius: var(--toon-radius);
+}
+
+.toon-textarea {
+  font-family: inherit;
+  resize: vertical;
+}
+
+/* 焦点环：2px 实线 + 4px offset，绝不 outline:none（§12.2） */
+.toon-input:focus-visible,
+.toon-textarea:focus-visible,
+.toon-select:focus-visible,
+.toon-btn:focus-visible,
+a:focus-visible {
+  outline: 2px solid var(--toon-primary);
+  outline-offset: 2px;
+}
+
+/* ==========================================================================
+ * 徽标 / 状态
+ * ======================================================================== */
+
+/* 徽标 = 浅色底纹 + 墨线 + 墨字（对比度 ≥ 5:1） */
+.toon-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.1rem 0.45rem;
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: var(--toon-text);
+  background: color-mix(in srgb, var(--toon-idle) 22%, var(--toon-surface));
+  border: var(--toon-line-width) solid var(--toon-ink);
+  border-radius: var(--toon-radius);
+}
+
+.toon-badge--pending {
+  background: color-mix(in srgb, var(--toon-idle) 22%, var(--toon-surface));
+}
+.toon-badge--in-progress {
+  background: color-mix(in srgb, var(--toon-info) 22%, var(--toon-surface));
+}
+.toon-badge--qa {
+  background: color-mix(in srgb, var(--toon-warning) 26%, var(--toon-surface));
+}
+.toon-badge--completed {
+  background: color-mix(in srgb, var(--toon-success) 22%, var(--toon-surface));
+}
+.toon-badge--blocked {
+  background: color-mix(in srgb, var(--toon-danger) 20%, var(--toon-surface));
+}
+.toon-badge--term {
+  background: color-mix(in srgb, var(--toon-term) 22%, var(--toon-surface));
+}
+.toon-badge--primary {
+  background: color-mix(in srgb, var(--toon-primary) 18%, var(--toon-surface));
+}
+
+/* ==========================================================================
+ * 提示条
+ * ======================================================================== */
+
+.toon-notice {
+  padding: 0.7rem 0.9rem;
+  font-size: 0.8rem;
+  color: var(--toon-text);
+  background: color-mix(in srgb, var(--toon-primary) 12%, var(--toon-surface));
+  border: var(--toon-line-width) solid var(--toon-ink);
+  border-radius: var(--toon-radius);
+  box-shadow:
+    calc(var(--toon-shadow-offset) * 0.5) calc(var(--toon-shadow-offset) * 0.5) 0
+      var(--toon-ink);
+}
+
+.toon-notice--warn {
+  background: color-mix(in srgb, var(--toon-warning) 20%, var(--toon-surface));
+}
+
+.toon-notice--danger {
+  background: color-mix(in srgb, var(--toon-danger) 16%, var(--toon-surface));
+}
+
+.toon-notice--good {
+  background: color-mix(in srgb, var(--toon-success) 16%, var(--toon-surface));
+}
+
+.toon-error {
+  padding: 0.5rem 0.9rem;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--toon-text);
+  background: color-mix(in srgb, var(--toon-danger) 18%, var(--toon-surface));
+  border: var(--toon-line-width) solid var(--toon-ink);
+  border-radius: var(--toon-radius);
+}
+
+/* ==========================================================================
+ * 代码 / 链接
+ * ======================================================================== */
+
+.toon-code {
+  padding: 0.05rem 0.35rem;
+  font-family: ui-monospace, "SFMono-Regular", Consolas, monospace;
+  font-size: 0.78rem;
+  color: var(--toon-text);
+  background: var(--toon-surface-2);
+  border: var(--toon-line-width) solid var(--toon-ink);
+  border-radius: var(--toon-radius);
+}
+
+.toon-pre {
+  margin: 0.4rem 0 0;
+  padding: 0.5rem;
+  font-family: ui-monospace, "SFMono-Regular", Consolas, monospace;
+  font-size: 0.75rem;
+  color: var(--toon-text);
+  background: var(--toon-surface-2);
+  border: var(--toon-line-width) solid var(--toon-ink);
+  border-radius: var(--toon-radius);
+  overflow-x: auto;
+}
+
+.toon-a {
+  color: var(--toon-primary);
+  font-weight: 700;
+  text-decoration: underline;
+}
+
+/* ==========================================================================
+ * 列表
+ * ======================================================================== */
+
+.toon-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+/* 可点击的行（项目卡 / 任务卡） */
+.toon-row {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 0.7rem 0.85rem;
+  font: inherit;
+  color: var(--toon-text);
+  background: var(--toon-surface);
+  border: var(--toon-line-width) solid var(--toon-ink);
+  border-radius: var(--toon-radius);
+  box-shadow:
+    calc(var(--toon-shadow-offset) * 0.5) calc(var(--toon-shadow-offset) * 0.5) 0
+      var(--toon-ink);
+  cursor: pointer;
+  transition:
+    transform 120ms ease-out,
+    box-shadow 120ms ease-out;
+}
+
+.toon-row:hover {
+  transform: translate(-1px, -1px);
+  box-shadow:
+    calc(var(--toon-shadow-offset) * 0.75) calc(var(--toon-shadow-offset) * 0.75) 0
+      var(--toon-ink);
+}
+
+.toon-row--active {
+  background: color-mix(in srgb, var(--toon-primary) 14%, var(--toon-surface));
+}
+
+/* ==========================================================================
+ * 表格
+ * ======================================================================== */
+
+.toon-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+  background: var(--toon-surface);
+  border: var(--toon-line-width) solid var(--toon-ink);
+}
+
+.toon-table th {
+  text-align: left;
+  padding: 0.45rem 0.6rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  color: var(--toon-text);
+  background: var(--toon-surface-2);
+  border: var(--toon-line-width) solid var(--toon-ink);
+}
+
+.toon-table td {
+  padding: 0.45rem 0.6rem;
+  color: var(--toon-text);
+  border: var(--toon-line-width) solid var(--toon-ink);
+}

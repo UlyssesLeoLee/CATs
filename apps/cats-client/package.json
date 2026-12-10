@@ -12,7 +12,8 @@
     "probe:3d": "node tools/probe-3d.mjs",
     "shot:3d": "node tools/screenshot-3d.mjs",
     "check:tokens": "node tools/check-token-parity.mjs",
-    "verify": "npm run check && npm run build && npm run probe:3d && npm run check:tokens"
+    "check:toon": "node tools/check-toon-usage.mjs",
+    "verify": "npm run check && npm run build && npm run probe:3d && npm run check:tokens && npm run check:toon"
   },
   "devDependencies": {
     "@sveltejs/vite-plugin-svelte": "^4.0.0",

@@ -3,9 +3,10 @@
    * apps/cats-client/src/lib/ToonViewport.svelte
    * 美漫 3 渲 2 的 3D 空间视口
    *
-   * 职责边界（per 用户拍板「HUD 不动」）:
+   * 职责边界（v1.3 起）:
    *   本组件**只**负责 3D 视口本身 —— 画面、轨道控制、拾取、漫画分格与网点背景。
-   *   页面头部 / 列表 / 表单 / 状态栏一律不动。
+   *   页面外壳 / 头部 / 列表 / 表单已统一换肤为美漫风，共享 --toon-* token
+   *   （主题层见 src/lib/toon-theme.css，规格见 UI/UX 设计书 §2.5 / §7.4）。
    *
    * 规格: doc/02-基础设计/UI/CATs_UI-UX设计书 §2.5 / §7
    */
@@ -268,15 +269,16 @@
     position: relative;
     width: 100%;
     /* 纸底 + 半调网点（漫画印刷质感） */
-    background-color: var(--toon-paper, #f4efe4);
+    background-color: var(--toon-paper);
     background-image: radial-gradient(
       circle at center,
-      rgba(16, 16, 20, var(--toon-halftone-alpha, 0.12)) 0,
-      rgba(16, 16, 20, var(--toon-halftone-alpha, 0.12)) var(--toon-halftone-dot, 3px),
-      transparent var(--toon-halftone-dot, 3px)
+      color-mix(in srgb, var(--toon-ink) calc(var(--toon-halftone-alpha) * 100%), transparent) 0,
+      color-mix(in srgb, var(--toon-ink) calc(var(--toon-halftone-alpha) * 100%), transparent)
+        var(--toon-halftone-dot),
+      transparent var(--toon-halftone-dot)
     );
-    background-size: var(--toon-halftone-gap, 6px) var(--toon-halftone-gap, 6px);
-    border: var(--toon-panel-border, 4px) solid var(--toon-ink, #101014);
+    background-size: var(--toon-halftone-gap) var(--toon-halftone-gap);
+    border: var(--toon-panel-border) solid var(--toon-ink);
     border-radius: 0;
     min-height: 420px;
     overflow: hidden;
@@ -297,10 +299,10 @@
   /* 四角切角 —— 漫画分格的印刷切口 */
   .cut {
     position: absolute;
-    width: var(--toon-panel-cut, 22px);
-    height: var(--toon-panel-cut, 22px);
-    background: var(--toon-paper, #f4efe4);
-    border: var(--toon-panel-border, 4px) solid var(--toon-ink, #101014);
+    width: var(--toon-panel-cut);
+    height: var(--toon-panel-cut);
+    background: var(--toon-paper);
+    border: var(--toon-panel-border) solid var(--toon-ink);
     pointer-events: none;
   }
   .tl { top: 0; left: 0; border-right: 0; border-bottom: 0; }
@@ -322,18 +324,19 @@
     align-items: center;
     gap: 0.6rem;
     padding: 0.3rem 0.7rem;
-    background: var(--toon-paper, #f4efe4);
-    border: 2px solid var(--toon-ink, #101014);
+    background: var(--toon-paper);
+    border: var(--toon-line-width) solid var(--toon-ink);
     font-size: 0.8rem;
     letter-spacing: 0.04em;
   }
   .panel-title .sub {
-    color: #5b6370;
+    color: var(--toon-text-muted);
     font-size: 0.7rem;
   }
   .sample-badge {
-    background: var(--toon-warning, #e0a055);
-    border: 2px solid var(--toon-ink, #101014);
+    background: var(--toon-warning);
+    color: var(--toon-text);
+    border: var(--toon-line-width) solid var(--toon-ink);
     padding: 0.1rem 0.4rem;
     font-size: 0.68rem;
     font-weight: 700;
@@ -352,13 +355,13 @@
   }
   .empty-state .t {
     font-weight: 700;
-    color: var(--toon-ink, #101014);
+    color: var(--toon-text);
     margin: 0;
   }
   .empty-state .d {
     margin: 0;
     font-size: 0.75rem;
-    color: #5b6370;
+    color: var(--toon-text-muted);
   }
 
   .pick-card {
@@ -369,17 +372,17 @@
     flex-direction: column;
     gap: 0.1rem;
     padding: 0.45rem 0.7rem;
-    background: var(--toon-paper, #f4efe4);
-    border: 2px solid var(--toon-ink, #101014);
+    background: var(--toon-paper);
+    border: var(--toon-line-width) solid var(--toon-ink);
     font-size: 0.75rem;
     max-width: 70%;
   }
   .pick-card .kind {
     font-size: 0.65rem;
     letter-spacing: 0.08em;
-    color: #5b6370;
+    color: var(--toon-text-muted);
   }
   .pick-card .d {
-    color: #5b6370;
+    color: var(--toon-text-muted);
   }
 </style>

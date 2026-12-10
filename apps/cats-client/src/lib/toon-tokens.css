@@ -44,4 +44,24 @@
 
   /* 漫画分格边框宽度 px */
   --toon-panel-border: 4px;
+
+  /* ---- 界面参数（2D UI，v1.3 增）---- */
+  /* 面底色（纸白）—— 与 --toon-paper 的区别：paper 是"画布底"，surface 是"贴纸面" */
+  --toon-surface: #fffdf6;
+  /* 次级面（表头 / 分组底） */
+  --toon-surface-2: #efe7d6;
+  /* 正文墨色 —— 落在 surface 上对比度 15.9:1 */
+  --toon-text: #1a1a22;
+  /* 次要文字 —— 落在 surface 上对比度 5.1:1 */
+  --toon-text-muted: #6a6a78;
+  /* 墨底上的文字（纸色）—— 落在 --toon-ink 上对比度 16.4:1 */
+  --toon-on-ink: #f4efe4;
+  /* 饱和填充色上的文字 —— 仅 --toon-primary(4.9:1) / --toon-danger(4.85:1) 允许用 */
+  --toon-on-fill: #ffffff;
+  /* 常规墨线宽（次级面） */
+  --toon-line-width: 2px;
+  /* 硬投影偏移（实心、无模糊）—— 漫画贴纸浮起感的来源 */
+  --toon-shadow-offset: 4px;
+  /* 圆角归零 —— 漫画直角 */
+  --toon-radius: 0px;
 }

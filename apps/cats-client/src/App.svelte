@@ -50,9 +50,9 @@
 </script>
 
 <div class="cats-shell">
-  <header>
-    <span class="brand">CATs</span>
-    <nav>
+  <header class="toon-header">
+    <span class="toon-brand">CATs</span>
+    <nav class="toon-nav">
       <a href="#/projects">项目</a>
       <a href="#/translate">翻译</a>
       <a href="#/tasks">任务</a>
@@ -61,13 +61,13 @@
       <a href="#/login">登录</a>
     </nav>
     {#if !runtimeMode.isTauri()}
-      <span class="badge-web" title="静态预览 — 无 Tauri runtime, 命令走 mock">
+      <span class="toon-sticker" title="静态预览 — 无 Tauri runtime, 命令走 mock">
         web preview
       </span>
     {/if}
   </header>
 
-  <main>
+  <main class="toon-main toon-paper">
     {#key navVersion}
       {#if routeName === "translate"}
         <TranslatePage />
@@ -87,49 +87,80 @@
 </div>
 
 <style>
+  /* 美漫 3 渲 2 的应用外壳。
+     颜色一律来自 --toon-* token（规格见 UI/UX 设计书 §2.5 / §7.4），
+     本文件不出现任何字面色值 —— 门禁 tools/check-toon-usage.mjs 强制。 */
   .cats-shell {
     display: flex;
     flex-direction: column;
     height: 100vh;
-    font-family: -apple-system, "Segoe UI", "PingFang SC", sans-serif;
   }
-  header {
+
+  /* 顶栏 = 漫画页眉的黑色标题带 */
+  .toon-header {
     display: flex;
     align-items: center;
-    justify-content: space-between;
+    gap: 1.25rem;
+    height: 56px;
     padding: 0 1rem;
-    height: 48px;
-    background: #0f172a;
-    color: #e2e8f0;
+    background: var(--toon-ink);
+    color: var(--toon-on-ink);
+    border-bottom: var(--toon-panel-border) solid var(--toon-ink);
   }
-  .brand {
-    font-weight: 700;
-    letter-spacing: 0.05em;
+
+  /* 品牌块 = 贴在黑底上的主色贴纸，带硬投影 */
+  .toon-brand {
+    font-size: 1.05rem;
+    font-weight: 800;
+    letter-spacing: 0.18em;
+    color: var(--toon-on-fill);
+    background: var(--toon-primary);
+    padding: 0.15rem 0.55rem;
+    border: var(--toon-line-width) solid var(--toon-on-ink);
+    box-shadow:
+      calc(var(--toon-shadow-offset) * 0.75) calc(var(--toon-shadow-offset) * 0.75) 0
+        var(--toon-warning);
   }
-  nav {
+
+  .toon-nav {
     display: flex;
-    gap: 1rem;
+    gap: 0.35rem;
   }
-  nav a {
-    color: #cbd5e1;
+
+  .toon-nav a {
+    color: var(--toon-on-ink);
     text-decoration: none;
+    font-size: 0.85rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    padding: 0.2rem 0.5rem;
+    border: var(--toon-line-width) solid transparent;
   }
-  nav a:hover {
-    color: #fff;
+
+  .toon-nav a:hover {
+    border-color: var(--toon-on-ink);
+    background: color-mix(in srgb, var(--toon-on-ink) 12%, transparent);
   }
-  .badge-web {
+
+  /* web preview 徽标 = 斜贴的警示色贴纸 */
+  .toon-sticker {
     margin-left: auto;
-    background: #f59e0b;
-    color: #0f172a;
-    font-size: 0.7rem;
+    background: var(--toon-warning);
+    color: var(--toon-text);
+    border: var(--toon-line-width) solid var(--toon-ink);
     padding: 0.15rem 0.5rem;
-    border-radius: 3px;
-    font-weight: 600;
-    letter-spacing: 0.05em;
+    font-size: 0.7rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    transform: rotate(-2deg);
+    box-shadow:
+      calc(var(--toon-shadow-offset) * 0.5) calc(var(--toon-shadow-offset) * 0.5) 0
+        var(--toon-ink);
   }
-  main {
+
+  /* 画布 = 纸底 + 半调网点（随内容滚动） */
+  .toon-main {
     flex: 1;
     overflow: auto;
-    background: #f8fafc;
   }
 </style>
