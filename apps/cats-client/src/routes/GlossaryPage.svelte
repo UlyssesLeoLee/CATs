@@ -233,9 +233,11 @@
     margin: 0;
   }
 
-  /* 必填星号 = 阻塞语义标记 */
+  /* 必填星号 = 阻塞语义标记。
+     用 --toon-danger-text（压暗变体，落在 surface 上 5.8:1）——
+     原始 --toon-danger 作文字只有 4.37:1，达不到正文线（§2.5.2.1 对比度纪律）。 */
   label em {
-    color: var(--toon-danger);
+    color: var(--toon-danger-text);
     font-style: normal;
   }
 </style>

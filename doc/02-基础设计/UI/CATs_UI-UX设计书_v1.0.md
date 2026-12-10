@@ -157,6 +157,8 @@
 
 - 正文 / 次要文字一律落在 `--toon-surface` 上，用 `--toon-text`（**15.9:1**）/ `--toon-text-muted`（**5.1:1**）；
 - 饱和色只做**浅色底纹 / 边框 / 强调**，文字仍用墨色 —— 浅底 + 墨字 ≥ **5:1**；
+- 饱和色**作文字**时必须用压暗变体（当前仅 `--toon-danger-text` 提供，**5.8:1**）；
+  原始饱和色作文字只有 4.37:1（danger）～4.90:1（primary），达不到正文线；
 - 白色文字（`--toon-on-fill`）**只允许**压在 `--toon-primary`（**4.9:1**）与 `--toon-danger`（**4.85:1**）上；
 - `--toon-success` / `--toon-info` / `--toon-warning` / `--toon-term` / `--toon-idle` 作底色时
   **必须**先与 `--toon-surface` 混出浅色底纹：
@@ -479,6 +481,7 @@ font.size.14    →   fs.body          →   segment.fontSize
 | `--toon-text-muted` | `#6A6A78` | 次要文字（落在 surface 上 5.1:1）|
 | `--toon-on-ink` | `#F4EFE4` | 墨底上的文字（纸色，16.4:1）|
 | `--toon-on-fill` | `#FFFFFF` | 饱和填充色上的文字 —— 仅 primary / danger 允许 |
+| `--toon-danger-text` | `#B03C2E` | 危险色作**文字**时的压暗变体（落在 surface 上 **5.8:1**；原始 `--toon-danger` 只有 4.37:1，达不到正文线）|
 | `--toon-line-width` | 2px | 次级面的墨线宽 |
 | `--toon-shadow-offset` | 4px | 硬投影偏移（实心、无模糊）|
 | `--toon-radius` | 0px | 圆角归零（漫画直角）|

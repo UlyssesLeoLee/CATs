@@ -58,6 +58,8 @@
   --toon-on-ink: #f4efe4;
   /* 饱和填充色上的文字 —— 仅 --toon-primary(4.9:1) / --toon-danger(4.85:1) 允许用 */
   --toon-on-fill: #ffffff;
+  /* 危险色作**文字**时的压暗变体（落在 surface 上 5.8:1；原始 danger 只有 4.37:1，达不到正文线） */
+  --toon-danger-text: #b03c2e;
   /* 常规墨线宽（次级面） */
   --toon-line-width: 2px;
   /* 硬投影偏移（实心、无模糊）—— 漫画贴纸浮起感的来源 */
