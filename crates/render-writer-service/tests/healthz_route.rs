@@ -177,10 +177,7 @@ fn http_get(addr: SocketAddr, path: &str) -> (u16, String) {
 fn decode_chunked(raw: &str) -> String {
     let mut out = String::new();
     let mut rest: &str = raw;
-    loop {
-        let Some((size_line, tail)) = rest.split_once("\r\n") else {
-            break;
-        };
+    while let Some((size_line, tail)) = rest.split_once("\r\n") {
         let size =
             usize::from_str_radix(size_line.trim().split(';').next().unwrap_or("0").trim(), 16)
                 .unwrap_or(0);
