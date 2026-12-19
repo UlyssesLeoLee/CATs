@@ -143,12 +143,11 @@ SELECT version();
 -- 2026-12-20 订正：task_db 权威 schema 为 20260920_0001_init.sql（通用任务模型，
 -- task_type/input_payload/progress）；旧 org_id/title/media_type 模型已停用
 -- （见 crates/task-service/migrations/0001_init_task_db.sql 停用说明）。
-INSERT INTO tasks (project_id, task_type, status, input_payload, created_by, created_at)
+INSERT INTO tasks (project_id, task_type, status, input_payload, created_at)
 SELECT '33333333-3333-4333-8333-333333333333'::uuid,
        'translate',
-       (ARRAY['pending','in_progress','completed'])[1 + g % 3],
+       (ARRAY['pending','running','completed'])[1 + g % 3],
        '{}'::jsonb,
-       '55555555-5555-4555-8555-555555555555'::uuid,
        now() - ((g % 43200) || ' minutes')::interval
 FROM generate_series(1, 100000) AS g;
 
@@ -156,13 +155,13 @@ ANALYZE tasks;
 
 -- ---- Q2. task-service 列项目任务 + 状态过滤 ----
 -- 报告 §3 Q2 的 org_id 按现行 schema 改写为 project_id；$2 用
--- ARRAY['pending','in_progress'] 字面量替代。
+-- ARRAY['pending','running'] 字面量替代（status CHECK 枚举无 in_progress）。
 \echo '=== Q2: tasks by project + status filter (ORDER BY created_at DESC LIMIT 50) ==='
 EXPLAIN (ANALYZE, BUFFERS, FORMAT TEXT)
 SELECT id, project_id, status, created_at
 FROM tasks
 WHERE project_id = '33333333-3333-4333-8333-333333333333'::uuid
-  AND status = ANY(ARRAY['pending','in_progress'])
+  AND status = ANY(ARRAY['pending','running'])
 ORDER BY created_at DESC
 LIMIT 50 OFFSET 0;
 
