@@ -416,4 +416,3 @@ fn ut_published_false_in_cargo_toml() {
     // 间接验证: 仍是 0.1.x 版本
     assert!(VERSION.starts_with("0."));
 }
-

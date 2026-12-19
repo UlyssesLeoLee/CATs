@@ -452,4 +452,3 @@ fn st_regression_version_starts_with_0_1() {
     // 本文件 (st_regression.rs) 是补充, 不替代 src/ 内部单测
     assert!(cats_mock::VERSION.starts_with("0.1."));
 }
-

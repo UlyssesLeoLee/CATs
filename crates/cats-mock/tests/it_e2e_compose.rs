@@ -431,4 +431,3 @@ async fn it_http_server_returns_consistent_json_for_error() {
     assert!(json.contains("\"message\":\"user not found\""));
     assert!(json.contains("\"detail\":\"trace=xyz\""));
 }
-
