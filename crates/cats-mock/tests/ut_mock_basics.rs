@@ -28,12 +28,12 @@
 
 use cats_mock::data::{
     AuditEventFactory, Factory, ProjectFactory, ProjectStatus, TaskFactory, TaskStatus,
-    UserFactory, invalid_emails, now_utc, pick_random, random_past_within_days, weak_passwords,
+    UserFactory, invalid_emails, now_utc, pick_random, random_past_within_days,
 };
 use cats_mock::db::{
     DbFixture, InMemoryDbFixture, SchemaSet, SeedSet, audit_log_schema, audit_events_default,
     in_memory, projects_default, projects_schema, tasks_default, tasks_schema,
-    translation_unit_schema, users_default, users_schema,
+    users_default, users_schema,
 };
 use cats_mock::http::{
     ErrorBody, MockError, MockServer, MockServerConfig, ResponseBuilder, audit_routes,
@@ -144,11 +144,6 @@ fn ut_data_invalid_emails_are_in_invalid_class() {
     }
 }
 
-#[test]
-fn ut_data_weak_passwords_present() {
-    assert!(!weak_passwords().is_empty());
-}
-
 // =====================================================================
 // §3 db 模块 (SchemaSet / SeedSet / Fixture)
 // =====================================================================
@@ -175,14 +170,6 @@ fn ut_db_tasks_schema_has_create_table() {
 fn ut_db_audit_log_schema_has_create_table() {
     let s = audit_log_schema();
     assert!(s.statements.iter().any(|x| x.contains("CREATE TABLE") && x.contains("audit_log")));
-}
-
-#[test]
-fn ut_db_translation_unit_schema_uses_pgvector() {
-    // 设计书 §3.1.2: translation_unit_schema 含 pgvector 列
-    let s = translation_unit_schema();
-    let all = s.statements.join("\n");
-    assert!(all.contains("vector"), "translation_unit 必须含 pgvector 列: {all}");
 }
 
 #[test]

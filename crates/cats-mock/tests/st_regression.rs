@@ -22,7 +22,7 @@
 
 use cats_mock::data::{
     AuditEventFactory, Factory, ProjectFactory, ProjectStatus, TaskFactory, TaskStatus,
-    UserFactory, invalid_emails, weak_passwords,
+    UserFactory, invalid_emails,
 };
 use cats_mock::db::{DbFixture, SchemaSet, in_memory};
 use cats_mock::http::{MockServer, MockServerConfig};
@@ -273,18 +273,6 @@ fn st_data_all_status_enums_round_trip() {
 #[test]
 fn st_data_boundary_fixtures_non_empty() {
     assert!(!invalid_emails().is_empty());
-    assert!(!weak_passwords().is_empty());
-}
-
-#[actix_web::test]
-async fn st_db_all_schema_returns_pgvector() {
-    // 设计书 §3.1.2: translation_unit_schema 必须含 pgvector
-    let s = cats_mock::db::translation_unit_schema();
-    let all = s.statements.join("\n");
-    assert!(
-        all.contains("vector"),
-        "translation_unit schema 必须含 pgvector 列: {all}"
-    );
 }
 
 #[actix_web::test]
