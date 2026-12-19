@@ -12,7 +12,7 @@
 # 本表只保证"没人偷偷加了个没人知道的错误码"。
 #
 author: "Mavis（worker 子代理, 架构师 Lead 代签 per 守门 #14 v3）"
-审批: ""
+审批: "架构师 Lead 代签（Hermes, per DEC-008）2026-12-19 — T-25 三方集合对齐复核: openapi 27 == proto 27; Rust 30 中 16 个契约外码全部在本表登记; lint-error-codes.py 已扩展 proto↔openapi 集合一致性检查 (--selftest 4/4, 真实门禁 exit 0)"
 修订人: "Mavis（worker 子代理）"
 
 exceptions:

@@ -36,6 +36,10 @@ lint-error-codes.py — 错误码双向门禁 (WBS Sprint 3 / T-11)
    - `since`    : 登记日期 (YYYY-MM-DD)
 3. 想要新增一个错误码, 正确做法只有两个: 先把码加进 openapi 枚举 / 错误码表,
    或者在本表登记一条例外。两者都不做 → CI FAIL。
+4. **三方集合一致性 (T-25, Sprint 4)**: `proto/cats/v1/common.proto` 的
+   `enum ErrorCode` 必须与 openapi 枚举逐值一致 (UPPER_SNAKE → snake_case,
+   `*_UNSPECIFIED` 零值占位除外)。Rust ↔ openapi 由规则 1 正向检查覆盖
+   (枚举变体是扫描形态 A, 差异须登记例外表); proto ↔ openapi 由本规则覆盖。
 
 扫描范围与形态 (宁多勿漏)
 ------------------------
@@ -337,6 +341,29 @@ def parse_openapi_error_codes(path):
 # 例外表读取 (PyYAML 优先, 没有就退化到极简行级解析)
 # ---------------------------------------------------------------------------
 
+# proto 枚举解析 (T-25: 三方集合一致性, proto ↔ openapi)
+# ---------------------------------------------------------------------------
+
+def parse_proto_error_codes(path):
+    """取 `proto/cats/v1/common.proto` 的 `enum ErrorCode` 全部值, 归一 snake_case。
+
+    proto 命名是 UPPER_SNAKE (INVALID_REQUEST), 线上码是 snake_case
+    (invalid_request); `*_UNSPECIFIED` 是 proto3 零值占位, 不算业务码。
+    """
+    with io.open(path, encoding="utf-8") as f:
+        text = f.read()
+    m = re.search(r"\benum\s+ErrorCode\s*\{(.*?)\}", text, re.S)
+    if not m:
+        raise ValueError("proto 里找不到 enum ErrorCode: %s" % path)
+    codes = []
+    for name in re.findall(r"^\s*([A-Z][A-Z0-9_]*)\s*=\s*\d+\s*;",
+                           m.group(1), re.M):
+        if name.endswith("UNSPECIFIED"):
+            continue
+        codes.append(name.lower())
+    return codes
+
+
 def _scalar(text):
     """极简标量解析: 去引号 / 去行尾注释。"""
     text = text.strip()
@@ -635,6 +662,28 @@ def gate(root, openapi_path, exceptions_path):
                       % openapi_path]
     openapi_set = set(openapi_codes)
 
+    # ---- T-25: proto ↔ openapi 集合一致性 (三方对齐的第二方) ---------
+    # Rust ↔ openapi 由下方「枚举外漂移」检查覆盖 (枚举变体是扫描形态 A);
+    # 这里补 proto ↔ openapi: 两份对外契约必须逐值一致, 差一个都 FAIL。
+    proto_path = os.path.join(root, "proto", "cats", "v1", "common.proto")
+    try:
+        proto_set = set(parse_proto_error_codes(proto_path))
+    except (IOError, ValueError) as exc:
+        return False, ["FATAL proto ErrorCode 读不了: %s" % exc]
+    only_oa = sorted(openapi_set - proto_set)
+    only_proto = sorted(proto_set - openapi_set)
+    if only_oa or only_proto:
+        failed = True
+        out.append("FAIL proto ↔ openapi ErrorCode 集合不一致 "
+                   "(对外契约必须逐值一致, T-25):")
+        for code in only_oa:
+            out.append("  %s  只在 openapi, proto 缺" % code)
+        for code in only_proto:
+            out.append("  %s  只在 proto, openapi 缺" % code)
+    else:
+        out.append("OK   proto ↔ openapi ErrorCode 集合一致 (%d 条)"
+                   % len(openapi_set))
+
     try:
         exceptions = load_exceptions(exceptions_path)
     except (IOError, ValueError) as exc:
@@ -702,8 +751,10 @@ def gate(root, openapi_path, exceptions_path):
         out.append("OK   例外表过期项 0 个")
 
     out.append("")
-    out.append("汇总: openapi 枚举 %d 条 | 例外表 %d 条 | 源码扫出 %d 个码"
-               % (len(openapi_set), len(exception_codes), len(found)))
+    out.append("汇总: openapi 枚举 %d 条 | proto 枚举 %d 条 | 例外表 %d 条 | "
+               "源码扫出 %d 个码"
+               % (len(openapi_set), len(proto_set), len(exception_codes),
+                  len(found)))
     return (not failed), out
 
 
@@ -742,6 +793,23 @@ components:
         - legal_code
 """
 
+SELFTEST_PROTO = """syntax = "proto3";
+package cats.v1;
+enum ErrorCode {
+  ERROR_CODE_UNSPECIFIED = 0;
+  LEGAL_CODE = 1;
+}
+"""
+
+SELFTEST_PROTO_DRIFT = """syntax = "proto3";
+package cats.v1;
+enum ErrorCode {
+  ERROR_CODE_UNSPECIFIED = 0;
+  LEGAL_CODE = 1;
+  PROTO_ONLY_CODE = 2;
+}
+"""
+
 SELFTEST_EXCEPTIONS = """author: "selftest"
 审批: ""
 修订人: "selftest"
@@ -769,7 +837,7 @@ def write_text(path, content):
 
 
 def selftest():
-    """造一棵假 crate 树, 断言 3 件事: 合法通过 / 未登记 FAIL / 过期例外 FAIL。"""
+    """造一棵假 crate 树, 断言 4 件事: 合法通过 / 未登记 FAIL / 过期例外 FAIL / proto 漂移 FAIL。"""
     results = []
     tmp = tempfile.mkdtemp(prefix="lint-error-codes-selftest-")
     try:
@@ -777,10 +845,12 @@ def selftest():
                              "handlers.rs")
         openapi = os.path.join(tmp, "api", "openapi", "fake.yaml")
         exc = os.path.join(tmp, "deploy", "error-code-exceptions.yaml")
+        proto = os.path.join(tmp, "proto", "cats", "v1", "common.proto")
 
         write_text(crate, SELFTEST_CRATE)
         write_text(openapi, SELFTEST_OPENAPI)
         write_text(exc, SELFTEST_EXCEPTIONS)
+        write_text(proto, SELFTEST_PROTO)
 
         # 断言 1: 只有合法码 → 通过
         ok, lines = gate(tmp, openapi, exc)
@@ -798,6 +868,13 @@ def selftest():
         ok3, lines3 = gate(tmp, openapi, exc)
         hit3 = any("ghost_code" in ln for ln in lines3)
         results.append(("过期例外 FAIL", (not ok3) and hit3, lines3))
+
+        # 断言 4: proto 加一个 openapi 没有的码 → FAIL (T-25 集合一致性)
+        write_text(proto, SELFTEST_PROTO_DRIFT)
+        ok4, lines4 = gate(tmp, openapi, exc)
+        hit4 = any("proto_only_code" in ln for ln in lines4)
+        results.append(("proto 漂移 FAIL", (not ok4) and hit4, lines4))
+        write_text(proto, SELFTEST_PROTO)
     finally:
         import shutil
         shutil.rmtree(tmp, ignore_errors=True)
