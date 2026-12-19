@@ -103,42 +103,77 @@ WHERE v.project_id = (SELECT id FROM projects
 ORDER BY v.embedding <=> q.vec
 LIMIT 10;
 
+-- ---- Q6. game-localization 单元定位 + content_hash 增量比对（T-38）----
+-- 判据要求 T-38 落地后附 game_locale_units 索引实证。
+-- seed 10K 单元挂 seed 项目；两条查询分别命中 UNIQUE(project_id,engine,unit_id)
+-- 与 idx_glu_content_hash。
+INSERT INTO game_locale_units (project_id, engine, unit_id, source_text, content_hash)
+SELECT p.id, 'godot', 'unit-' || g, 'game source ' || g, md5(g::text)
+FROM (SELECT id FROM projects
+      WHERE workspace_id = '11111111-1111-4111-8111-111111111111'::uuid
+      ORDER BY created_at DESC LIMIT 1) AS p
+CROSS JOIN generate_series(1, 10000) AS g;
+
+ANALYZE game_locale_units;
+
+\echo '=== Q6a: game_locale_units unique lookup (project_id, engine, unit_id) ==='
+EXPLAIN (ANALYZE, BUFFERS, FORMAT TEXT)
+SELECT id, source_text, content_hash
+FROM game_locale_units
+WHERE project_id = (SELECT id FROM projects
+                    WHERE workspace_id = '11111111-1111-4111-8111-111111111111'::uuid
+                    ORDER BY created_at DESC LIMIT 1)
+  AND engine = 'godot'
+  AND unit_id = 'unit-4242';
+
+\echo '=== Q6b: game_locale_units incremental diff (project_id + content_hash) ==='
+EXPLAIN (ANALYZE, BUFFERS, FORMAT TEXT)
+SELECT unit_id, source_text
+FROM game_locale_units
+WHERE project_id = (SELECT id FROM projects
+                    WHERE workspace_id = '11111111-1111-4111-8111-111111111111'::uuid
+                    ORDER BY created_at DESC LIMIT 1)
+  AND content_hash = md5('4242');
+
 -- @database task_db
 \echo '=== T-23 EXPLAIN archive: task_db ==='
 SELECT version();
 
--- ---- seed（100K tasks，org_id 固定字面量；created_at 散布最近 30 天）----
-INSERT INTO tasks (project_id, org_id, title, status, media_type, created_by, created_at)
+-- ---- seed（100K tasks，project_id 固定字面量；created_at 散布最近 30 天）----
+-- 2026-12-20 订正：task_db 权威 schema 为 20260920_0001_init.sql（通用任务模型，
+-- task_type/input_payload/progress）；旧 org_id/title/media_type 模型已停用
+-- （见 crates/task-service/migrations/0001_init_task_db.sql 停用说明）。
+INSERT INTO tasks (project_id, task_type, status, input_payload, created_by, created_at)
 SELECT '33333333-3333-4333-8333-333333333333'::uuid,
-       '44444444-4444-4444-8444-444444444444'::uuid,
-       'seed-task-' || g,
+       'translate',
        (ARRAY['pending','in_progress','completed'])[1 + g % 3],
-       'document',
+       '{}'::jsonb,
        '55555555-5555-4555-8555-555555555555'::uuid,
        now() - ((g % 43200) || ' minutes')::interval
 FROM generate_series(1, 100000) AS g;
 
 ANALYZE tasks;
 
--- ---- Q2. task-service 列 org 任务 + 状态过滤 ----
--- 报告 §3 Q2 的 $2 用 ARRAY['pending','in_progress'] 字面量替代。
-\echo '=== Q2: tasks by org + status filter (ORDER BY created_at DESC LIMIT 50) ==='
+-- ---- Q2. task-service 列项目任务 + 状态过滤 ----
+-- 报告 §3 Q2 的 org_id 按现行 schema 改写为 project_id；$2 用
+-- ARRAY['pending','in_progress'] 字面量替代。
+\echo '=== Q2: tasks by project + status filter (ORDER BY created_at DESC LIMIT 50) ==='
 EXPLAIN (ANALYZE, BUFFERS, FORMAT TEXT)
 SELECT id, project_id, status, created_at
 FROM tasks
-WHERE org_id = '44444444-4444-4444-8444-444444444444'::uuid
+WHERE project_id = '33333333-3333-4333-8333-333333333333'::uuid
   AND status = ANY(ARRAY['pending','in_progress'])
 ORDER BY created_at DESC
 LIMIT 50 OFFSET 0;
 
 -- ---- Q5. report-service 跨库只读用量统计（report 复用 task_db）----
--- 报告 §3 Q5 的 $2/$3 时间窗用 now() 相对字面量替代（最近 7 天），
--- 保证任何日期跑 CI 都命中 seed 数据。
-\echo '=== Q5: report daily task count (org_id + 7-day window, GROUP BY day) ==='
+-- 报告 §3 Q5 的 org_id 改写为 project_id；$2/$3 时间窗用 now() 相对字面量
+-- 替代（最近 7 天），保证任何日期跑 CI 都命中 seed 数据。
+\echo '=== Q5: report daily task count (project_id + 7-day window, GROUP BY day) ==='
 EXPLAIN (ANALYZE, BUFFERS, FORMAT TEXT)
 SELECT date_trunc('day', created_at) AS day, COUNT(*) AS task_count
 FROM tasks
-WHERE org_id = '44444444-4444-4444-8444-444444444444'::uuid
+WHERE project_id = '33333333-3333-4333-8333-333333333333'::uuid
   AND created_at >= now() - interval '7 days'
   AND created_at <  now()
 GROUP BY day
