@@ -1,0 +1,183 @@
+# CATs Debezium Kafka Connect (T-22: outbox → Kafka CDC)
+# 引用: doc/03-详细设计/接口设计/CATs_Debezium_outbox集成_v1.0.md (T-22 交付)
+#       doc/02-基础设计/架构设计/CATs_微服务架构设计书_v1.0.md §7.2 Outbox 模式
+#       deploy/k3s/kafka/cats-kafka-mvp.yaml (MVP 单 broker, PLAINTEXT, cats-data)
+#       deploy/k3s/postgres/cloudnative-pg-cluster.yaml (CNPG cluster cats-postgres)
+#
+# 形态: Kafka Connect distributed worker (Deployment, 1 副本) + Service(8083)
+#       + ConfigMap(connector 配置, 与 debezium-outbox-connector.json 同源)。
+# Bootstrap 指向现有 MVP service: cats-kafka-mvp-bootstrap.cats-data.svc.cluster.local:9092
+# （Sprint 2 切 3 broker SASL/SCRAM 时改指 cats-kafka headless 并补 SASL env,
+#   见集成文档 §6 缺口登记）。
+#
+# 前置:
+#   1. kubectl apply -f deploy/k3s/kafka/cats-kafka-mvp.yaml (broker 就绪)
+#   2. kubectl -n cats-data create secret generic cats-debezium-db-credentials \
+#        --from-literal=username=<cdc_user> --from-literal=password=<cdc_password>
+#      CDC 用户需 REPLICATION 权限 + 对 project_db.outbox_event 的 SELECT
+#      （CNPG cats-app 用户或专用 debezium 角色, 见集成文档 §3）。
+#   3. kubectl apply -f deploy/k3s/kafka/cats-debezium-connect.yaml
+#   4. bash deploy/scripts/register-debezium-connector.sh
+#
+# 守门合规: 0 写真实凭据（DB 凭据走 Secret + env config provider）+ #14 v3 代签
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: cats-debezium-connect-config
+  namespace: cats-data
+  labels:
+    app: cats-debezium-connect
+    app.kubernetes.io/name: cats-debezium-connect
+    app.kubernetes.io/part-of: cats-platform
+    app.kubernetes.io/component: cdc-connect
+data:
+  # 与 deploy/k3s/kafka/debezium-outbox-connector.json 内容一致（同源副本，
+  # 供集群内查阅/挂载；注册以 register-debezium-connector.sh 读 JSON 文件为准）。
+  debezium-outbox-connector.json: |
+    {
+      "name": "cats-outbox-connector",
+      "config": {
+        "connector.class": "io.debezium.connector.postgresql.PostgresConnector",
+        "database.hostname": "cats-postgres-rw.cats-data.svc.cluster.local",
+        "database.port": "5432",
+        "database.user": "${env:DEBEZIUM_DB_USER}",
+        "database.password": "${env:DEBEZIUM_DB_PASSWORD}",
+        "database.dbname": "project_db",
+        "topic.prefix": "cats.outbox",
+        "plugin.name": "pgoutput",
+        "publication.name": "cats_outbox_publication",
+        "publication.autocreate.mode": "filtered",
+        "slot.name": "cats_outbox_slot",
+        "snapshot.mode": "no_data",
+        "table.include.list": "public.outbox_event",
+        "tombstones.on.delete": "false",
+        "transforms": "outbox",
+        "transforms.outbox.type": "io.debezium.transforms.outbox.EventRouter",
+        "transforms.outbox.table.field.event.id": "event_id",
+        "transforms.outbox.table.field.event.key": "aggregate_id",
+        "transforms.outbox.table.field.event.payload": "payload",
+        "transforms.outbox.table.expand.json.payload": "true",
+        "transforms.outbox.route.by.field": "aggregate_type",
+        "transforms.outbox.route.topic.replacement": "cats.outbox.${routedByValue}",
+        "transforms.outbox.table.fields.additional.placement": "event_type:header:event_type,schema_version:header:schema_version",
+        "key.converter": "org.apache.kafka.connect.storage.StringConverter",
+        "value.converter": "org.apache.kafka.connect.json.JsonConverter",
+        "value.converter.schemas.enable": "false"
+      }
+    }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cats-debezium-connect
+  namespace: cats-data
+  labels:
+    app: cats-debezium-connect
+    app.kubernetes.io/name: cats-debezium-connect
+    app.kubernetes.io/part-of: cats-platform
+    app.kubernetes.io/component: cdc-connect
+spec:
+  replicas: 1  # MVP 单 worker；connector task 并行度由 tasks.max 控制
+  selector:
+    matchLabels:
+      app: cats-debezium-connect
+  template:
+    metadata:
+      labels:
+        app: cats-debezium-connect
+        app.kubernetes.io/name: cats-debezium-connect
+    spec:
+      containers:
+        - name: connect
+          image: quay.io/debezium/connect:2.7
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: rest
+              containerPort: 8083
+          env:
+            - name: BOOTSTRAP_SERVERS
+              value: "cats-kafka-mvp-bootstrap.cats-data.svc.cluster.local:9092"
+            - name: GROUP_ID
+              value: "cats-debezium-connect"
+            - name: CONFIG_STORAGE_TOPIC
+              value: "cats-debezium-connect-configs"
+            - name: OFFSET_STORAGE_TOPIC
+              value: "cats-debezium-connect-offsets"
+            - name: STATUS_STORAGE_TOPIC
+              value: "cats-debezium-connect-status"
+            # MVP 单 broker → 内部 topic 副本因子 1（Sprint 2 切 3 broker 改 3）
+            - name: CONFIG_STORAGE_REPLICATION_FACTOR
+              value: "1"
+            - name: OFFSET_STORAGE_REPLICATION_FACTOR
+              value: "1"
+            - name: STATUS_STORAGE_REPLICATION_FACTOR
+              value: "1"
+            - name: KEY_CONVERTER
+              value: "org.apache.kafka.connect.storage.StringConverter"
+            - name: VALUE_CONVERTER
+              value: "org.apache.kafka.connect.json.JsonConverter"
+            - name: VALUE_CONVERTER_SCHEMAS_ENABLE
+              value: "false"
+            # connector 配置里的 ${env:...} 由此 provider 解析（DB 凭据不落 YAML）
+            - name: CONNECT_CONFIG_PROVIDERS
+              value: "env"
+            - name: CONNECT_CONFIG_PROVIDERS_ENV_CLASS
+              value: "org.apache.kafka.common.config.provider.EnvVarConfigProvider"
+            - name: DEBEZIUM_DB_USER
+              valueFrom:
+                secretKeyRef:
+                  name: cats-debezium-db-credentials
+                  key: username
+            - name: DEBEZIUM_DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: cats-debezium-db-credentials
+                  key: password
+            - name: HEAP_OPTS
+              value: "-Xms512m -Xmx1g"
+          readinessProbe:
+            httpGet:
+              path: /
+              port: 8083
+            initialDelaySeconds: 20
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 6
+          livenessProbe:
+            tcpSocket:
+              port: 8083
+            initialDelaySeconds: 60
+            periodSeconds: 15
+            timeoutSeconds: 5
+            failureThreshold: 6
+          resources:
+            requests:
+              cpu: "250m"
+              memory: "768Mi"
+            limits:
+              cpu: "1000m"
+              memory: "1536Mi"
+          volumeMounts:
+            - name: connector-config
+              mountPath: /etc/debezium/connectors
+              readOnly: true
+      volumes:
+        - name: connector-config
+          configMap:
+            name: cats-debezium-connect-config
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: cats-debezium-connect
+  namespace: cats-data
+  labels:
+    app: cats-debezium-connect
+spec:
+  selector:
+    app: cats-debezium-connect
+  ports:
+    - name: rest
+      port: 8083
+      targetPort: rest

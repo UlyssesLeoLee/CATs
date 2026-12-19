@@ -23,98 +23,63 @@
 </script>
 
 <section class="login">
-  <div class="card">
-    <h1>登录 CATs</h1>
-    <p class="hint">全媒体 AI 辅助翻译 SaaS 平台</p>
+  <div class="toon-panel login-card toon-panel--cut">
+    <p class="toon-kicker">CATs · 桌面客户端</p>
+    <h1 class="toon-title">登录 CATs</h1>
+    <p class="toon-meta login-hint">全媒体 AI 辅助翻译 SaaS 平台</p>
 
     <form onsubmit={submit}>
-      <label>
+      <label class="toon-label">
         <span>用户名</span>
-        <input type="text" bind:value={username} required disabled={busy} />
+        <input class="toon-input" type="text" bind:value={username} required disabled={busy} />
       </label>
-      <label>
+      <label class="toon-label">
         <span>密码</span>
-        <input type="password" bind:value={password} required disabled={busy} />
+        <input class="toon-input" type="password" bind:value={password} required disabled={busy} />
       </label>
 
       {#if errorMsg}
-        <p class="error">{errorMsg}</p>
+        <p class="toon-error">{errorMsg}</p>
       {/if}
 
-      <button type="submit" disabled={busy}>
+      <button class="toon-btn toon-btn--primary" type="submit" disabled={busy}>
         {busy ? "登录中…" : "登录"}
       </button>
     </form>
 
-    <p class="footnote">
+    <p class="toon-meta login-footnote">
       MVP 客户端: 仅 JWT + refresh（OAuth/SSO 待 M1 阶段集成, per apps/cats-client/TODO.md）
     </p>
   </div>
 </section>
 
 <style>
+  /* 美漫 3 渲 2 —— 颜色一律来自 --toon-* token（规格见 UI/UX 设计书 §2.5 / §7.4）。
+     本文件不出现任何字面色值 —— 门禁 tools/check-toon-usage.mjs 强制。 */
   .login {
     display: flex;
     align-items: center;
     justify-content: center;
-    height: 100%;
+    min-height: 100%;
     padding: 2rem;
   }
-  .card {
-    width: 360px;
-    background: #fff;
-    padding: 2rem;
-    border-radius: 8px;
-    box-shadow: 0 2px 12px rgba(0, 0, 0, 0.06);
+
+  .login-card {
+    width: 380px;
+    padding: 1.75rem;
   }
-  h1 {
-    margin: 0 0 0.25rem;
-    font-size: 1.4rem;
+
+  .login-hint {
+    margin: 0.2rem 0 1.25rem;
   }
-  .hint {
-    margin: 0 0 1.5rem;
-    color: #64748b;
-    font-size: 0.85rem;
-  }
+
   form {
     display: flex;
     flex-direction: column;
     gap: 1rem;
   }
-  label {
-    display: flex;
-    flex-direction: column;
-    gap: 0.4rem;
-    font-size: 0.85rem;
-    color: #334155;
-  }
-  input {
-    padding: 0.6rem;
-    border: 1px solid #cbd5e1;
-    border-radius: 4px;
-    font-size: 0.95rem;
-  }
-  button {
-    padding: 0.7rem;
-    background: #0f172a;
-    color: #fff;
-    border: 0;
-    border-radius: 4px;
-    font-size: 0.95rem;
-  }
-  button:disabled {
-    opacity: 0.6;
-  }
-  .error {
-    color: #b91c1c;
-    font-size: 0.85rem;
-    background: #fee2e2;
-    padding: 0.5rem;
-    border-radius: 4px;
-  }
-  .footnote {
-    margin-top: 1.5rem;
-    font-size: 0.75rem;
-    color: #94a3b8;
+
+  .login-footnote {
+    margin: 1.5rem 0 0;
   }
 </style>

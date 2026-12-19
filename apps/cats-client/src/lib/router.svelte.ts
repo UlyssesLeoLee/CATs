@@ -9,7 +9,9 @@ export const route = $state({
   },
 });
 
-export function navigate(name: string) {
-  location.hash = `#/${name}`;
+export function navigate(name: string, query?: string) {
+  // query 必须挂在 name 后面一起进 hash —— 否则下一次 navigate 会把上一个页面的
+  // query 覆盖掉（"#" 后面的 query 不属于 URL 的 search 部分, 不会被浏览器保留）。
+  location.hash = query ? `#/${name}?${query}` : `#/${name}`;
   // hashchange 监听会更新 route.current
 }

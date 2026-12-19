@@ -110,14 +110,14 @@ crates/cats-mock/
 | `AuditEventFactory` / `AuditEvent` / `AuditOutcome` | AuditEvent 工厂 + 数据 + 结果枚举 |
 | `ProjectStatus` / `TaskStatus` | 业务状态机 (with `all()` / `as_str()`) |
 | `now_utc()` / `random_past_within_days(n)` / `pick_random(&[T])` | 时间/随机工具 |
-| `invalid_emails()` / `weak_passwords()` | 边界用例 fixture |
+| `invalid_emails()` | 边界用例 fixture（`weak_passwords()` 已清理: 全仓零调用, 见 `data/mod.rs` 清理注记） |
 
 #### 3.1.2 `cats_mock::db`
 
 | 类型 | 说明 |
 | --- | --- |
 | `SchemaSet` | DDL 集合,`push()` / `merge()` / `all_common()` |
-| `users_schema()` / `projects_schema()` / `tasks_schema()` / `audit_log_schema()` / `translation_unit_schema()` | 5 类预制 DDL |
+| `users_schema()` / `projects_schema()` / `tasks_schema()` / `audit_log_schema()` | 4 类预制 DDL（`translation_unit_schema()` 已清理: 全仓零调用, 见 `db/schema.rs` 清理注记） |
 | `SchemaSet::pgvector_ext()` | pgvector 扩展 |
 | `SeedSet` / `SeedEntry` / `SeedParam` | 插入语句 + 参数 |
 | `users_default()` / `projects_default()` / `tasks_default()` / `audit_events_default()` | 4 类预制 seed |
@@ -393,7 +393,7 @@ assert_eq!(resp.status().as_u16(), 200);
 
 ## 附录 B:已知缺口
 
-- [ ] `db::schema::translation_unit_schema()` 已在, 但没在 `all_common()` 里 — 翻译 core 单独引
+- [x] ~~`db::schema::translation_unit_schema()` 不在 `all_common()`~~ — 已清理关闭（全仓零调用、无 migration 引用, 见 `db/schema.rs` 清理注记; T-31）
 - [ ] `MockKafka` 单 partition 简化, 多 partition 留给 v0.2
 - [ ] `MockRedis` 的 TTL 用 "插入时记 ttl" 简化, 真用时改 wall-clock 校验
 - [ ] `PgDbFixture` 是 stub, 真 PG impl 留 v0.2

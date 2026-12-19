@@ -19,33 +19,50 @@
 
 use crate::db;
 use crate::models::{CreateUserRequest, ErrorBody, GetUserResponse, UpdateUserRequest};
-use actix_web::{web, HttpResponse, Responder};
+use actix_web::{web, HttpRequest, HttpResponse, Responder};
+use cats_rbac::RbacChecker;
 use serde::Serialize;
 use sqlx::PgPool;
+use std::sync::Arc;
 use uuid::Uuid;
 
 /// 健康检查响应
 #[derive(Serialize)]
 struct HealthResponse {
     status: &'static str,
-    name: &'static str,
-    version: &'static str,
+    app: cats_common::AppMeta,
 }
 
 /// `GET /healthz` — 存活探针 + 启动探针复用
+///
+/// 响应形状 = 全仓统一后的唯一形状（per BACKEND_STATUS §4.1m）：
+/// `{"status":"ok","app":{"name":...,"version":...}}`
+///
+/// 用 `env!("CARGO_PKG_NAME")` 而不是 `AppMeta::current()` —— 后者返回的是
+/// **cats-common 自己**的包名，会让每个服务都自报 "cats-common"，监控分不出
+/// 是谁应答的。这个坑见 asr-service/src/main.rs 里的同款注释。
 pub async fn healthz() -> impl Responder {
     HttpResponse::Ok().json(HealthResponse {
         status: "ok",
-        name: env!("CARGO_PKG_NAME"),
-        version: env!("CARGO_PKG_VERSION"),
+        app: cats_common::AppMeta {
+            name: env!("CARGO_PKG_NAME").to_string(),
+            version: env!("CARGO_PKG_VERSION").to_string(),
+        },
     })
 }
 
 /// `POST /v1/users` — 创建 UserProfile
 pub async fn create_user(
+    req_http: HttpRequest,
     pool: web::Data<PgPool>,
+    checker: web::Data<Arc<RbacChecker>>,
     body: web::Json<CreateUserRequest>,
 ) -> impl Responder {
+    if let Err((st, eb)) =
+        crate::rbac::enforce(checker.get_ref(), &req_http, "/v1/users", "POST").await
+    {
+        return HttpResponse::build(st).json(eb);
+    }
     let req = body.into_inner();
     if req.display_name.is_empty() {
         return HttpResponse::BadRequest().json(ErrorBody {
@@ -96,7 +113,17 @@ pub async fn create_user(
 }
 
 /// `GET /v1/users/{id}` — 查询 UserProfile (按主键 id)
-pub async fn get_user(pool: web::Data<PgPool>, path: web::Path<String>) -> impl Responder {
+pub async fn get_user(
+    req_http: HttpRequest,
+    pool: web::Data<PgPool>,
+    checker: web::Data<Arc<RbacChecker>>,
+    path: web::Path<String>,
+) -> impl Responder {
+    let auth =
+        match crate::rbac::enforce(checker.get_ref(), &req_http, "/v1/users/{id}", "GET").await {
+            Ok(a) => a,
+            Err((st, eb)) => return HttpResponse::build(st).json(eb),
+        };
     let id_str = path.into_inner();
     let id = match Uuid::parse_str(&id_str) {
         Ok(u) => u,
@@ -108,6 +135,17 @@ pub async fn get_user(pool: web::Data<PgPool>, path: web::Path<String>) -> impl 
             });
         }
     };
+    // ADR-011 行级归属（D-1 收紧读 / 自助写）: 普通 User 只能read自己的档案;
+    // 特权角色（Sponsor / ArchitectLead / DatabaseLead / QualityLead）不受限。
+    if let Some(actor) = auth.user_id {
+        if let Err(err) = cats_rbac::check_user_row_access(&auth.roles, actor, id) {
+            return HttpResponse::Forbidden().json(ErrorBody {
+                error: "operation_not_permitted".to_string(),
+                message: "row ownership: User may only read own profile".to_string(),
+                detail: Some(err.to_string()),
+            });
+        }
+    }
     match db::find_by_id(pool.get_ref(), id).await {
         Ok(Some(p)) => HttpResponse::Ok().json(GetUserResponse::from(p)),
         Ok(None) => HttpResponse::NotFound().json(ErrorBody {
@@ -125,10 +163,17 @@ pub async fn get_user(pool: web::Data<PgPool>, path: web::Path<String>) -> impl 
 
 /// `PUT /v1/users/{id}` — 更新 UserProfile
 pub async fn update_user(
+    req_http: HttpRequest,
     pool: web::Data<PgPool>,
+    checker: web::Data<Arc<RbacChecker>>,
     path: web::Path<String>,
     body: web::Json<UpdateUserRequest>,
 ) -> impl Responder {
+    let auth =
+        match crate::rbac::enforce(checker.get_ref(), &req_http, "/v1/users/{id}", "PUT").await {
+            Ok(a) => a,
+            Err((st, eb)) => return HttpResponse::build(st).json(eb),
+        };
     let id_str = path.into_inner();
     let id = match Uuid::parse_str(&id_str) {
         Ok(u) => u,
@@ -140,6 +185,17 @@ pub async fn update_user(
             });
         }
     };
+    // ADR-011 行级归属（D-1 收紧读 / 自助写）: 普通 User 只能update自己的档案;
+    // 特权角色（Sponsor / ArchitectLead / DatabaseLead / QualityLead）不受限。
+    if let Some(actor) = auth.user_id {
+        if let Err(err) = cats_rbac::check_user_row_access(&auth.roles, actor, id) {
+            return HttpResponse::Forbidden().json(ErrorBody {
+                error: "operation_not_permitted".to_string(),
+                message: "row ownership: User may only update own profile".to_string(),
+                detail: Some(err.to_string()),
+            });
+        }
+    }
     let req = body.into_inner();
     // display_name 长度校验 (避免空字符串覆盖)
     if let Some(d) = &req.display_name {
@@ -184,6 +240,51 @@ pub async fn update_user(
             })
         }
     }
+}
+
+// =====================================================================
+// **唯一路由表** —— `main.rs` 与集成测试都从这里接进来
+// =====================================================================
+//
+// 2026-10-07。这 4 条原本内联在 `main.rs`，而 `tests/e2e_t02.rs` 的
+// `make_app` 逐条抄了一份（4 = 4，逐条核对完全一致，所以改之前不是假绿）。
+// 与 `auth-service` / `task-service` / `audit-service` 一样收敛到单一事实来源。
+//
+// 这里的 app_data 是 `web::Data<PgPool>`（不是自定义 AppState）：三个 handler
+// 直接取连接池。`main.rs` 的 HttpServer 闭包是 `Fn`，每个 worker 线程各调一次，
+// 所以要**先 clone 再 move**（`web::Data` 内封 Arc，clone 廉价）。
+/// `GET /readyz` — 就绪探针，**必须**在 DB 不可用时返回 503
+///
+/// 2026-10-07 新增。此前本服务只有 `/healthz`，而 k3s 的
+/// `deploy/k3s/cats-core/user-service.yaml` 把 readinessProbe 指向了
+/// `/healthz` —— 那个端点恒返 200、不查任何依赖，于是**数据库挂了 Pod 照样
+/// Ready**，流量继续被派发进来。
+///
+/// 形状与状态码判定都收在 `cats_common::ReadyResponse`，各服务只负责真的探一下。
+pub async fn readyz(pool: web::Data<PgPool>) -> impl Responder {
+    let db_ok = sqlx::query("SELECT 1")
+        .execute(pool.get_ref())
+        .await
+        .is_ok();
+    let body = cats_common::ReadyResponse::new(env!("CARGO_PKG_NAME"), db_ok);
+    HttpResponse::build(
+        actix_web::http::StatusCode::from_u16(body.status_code())
+            .expect("status_code 只返回 200/503，都是合法状态码"),
+    )
+    .json(body)
+}
+
+pub fn configure_routes(cfg: &mut web::ServiceConfig, pool: web::Data<PgPool>) {
+    // RBAC 检查器放在 app_data 里，与 pool 一起注册 —— 测试与生产共用同一装配。
+    // 2026-10-07 新增：本服务此前三条业务路由**完全没有鉴权**（per §4.1x）。
+    let checker = web::Data::new(Arc::new(RbacChecker::new()));
+    cfg.app_data(pool)
+        .app_data(checker)
+        .route("/healthz", web::get().to(healthz))
+        .route("/readyz", web::get().to(readyz))
+        .route("/v1/users", web::post().to(create_user))
+        .route("/v1/users/{id}", web::get().to(get_user))
+        .route("/v1/users/{id}", web::put().to(update_user));
 }
 
 // =====================================================================

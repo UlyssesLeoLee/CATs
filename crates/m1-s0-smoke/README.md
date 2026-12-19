@@ -8,7 +8,7 @@ M1-S0 兼容性冒烟 crate。验证 CATs 技术栈在 **Rust 1.98.0** 下能编
 
 | 库 | 版本 | 验证内容 | 跑通状态 |
 |---|---|---|---|
-| actix-web | 4.x | `/healthz` HTTP 200 + JSON 响应 | ✅（仅编译期 + 单元测试，不绑端口） |
+| actix-web | 4.x | 核心类型可见（`web::ServiceConfig` / `HttpResponse`） | ✅（仅编译期 + 单元测试，不注册路由） |
 | sqlx | 0.8 | PgPool lazy build + PgRow 类型可见 | ✅（不连 DB，CI 无 PG） |
 | tonic | 0.12 | tonic-build + service trait + Status/Request/Response | ✅（编译期，不启 server） |
 | yrs | 0.18 | Doc + Text insert/get round-trip | ✅（内存测试） |

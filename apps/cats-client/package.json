@@ -8,15 +8,30 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "check": "svelte-check --tsconfig ./tsconfig.json"
+    "check": "svelte-check --tsconfig ./tsconfig.json",
+    "probe:3d": "node tools/probe-3d.mjs",
+    "probe:toon": "node tools/probe-toon-ui.mjs",
+    "shot:3d": "node tools/screenshot-3d.mjs",
+    "check:tokens": "node tools/check-token-parity.mjs",
+    "check:toon": "node tools/check-toon-usage.mjs",
+    "verify": "npm run check && npm run build && npm run probe:3d && npm run probe:toon && npm run check:tokens && npm run check:toon",
+    "sync:tokens": "node tools/sync-tokens.mjs"
   },
   "devDependencies": {
     "@sveltejs/vite-plugin-svelte": "^4.0.0",
     "@tsconfig/svelte": "^5.0.4",
+    "@types/three": "^0.187.0",
+    "playwright": "^1.65.2",
     "svelte": "^5.0.0",
     "svelte-check": "^4.0.0",
     "tslib": "^2.7.0",
     "typescript": "^5.6.0",
     "vite": "^5.4.0"
+  },
+  "optionalDependencies": {
+    "@tauri-apps/api": "^2.0.0"
+  },
+  "dependencies": {
+    "three": "^0.180.0"
   }
 }
