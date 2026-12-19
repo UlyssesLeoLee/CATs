@@ -19,9 +19,7 @@
 
 use std::net::SocketAddr;
 
-use actix_web::{web, App, HttpResponse, HttpServer};
-use cats_common::AppMeta;
-use serde::Serialize;
+use actix_web::{web, App, HttpServer};
 use std::env;
 use tonic::transport::Server;
 use tracing::{error, info};
@@ -51,28 +49,6 @@ impl Config {
     }
 }
 
-/// 健康检查响应
-#[derive(Serialize)]
-struct HealthResponse {
-    status: &'static str,
-    app: AppMeta,
-}
-
-/// `GET /healthz` — 存活探针 + 启动探针复用
-async fn healthz() -> HttpResponse {
-    HttpResponse::Ok().json(HealthResponse {
-        status: "ok",
-        // 2026-10-05: 原来用 AppMeta::current(), 它返回的是 **cats-common 自己的**
-        // CARGO_PKG_NAME —— 于是所有 service 的 /healthz 都自报 "cats-common",
-        // 监控无法区分是哪个服务应答的, 版本号也是共享库的版本。
-        // env! 是编译期按**本 crate** 展开的, 所以这里报的是本服务自己。
-        app: AppMeta {
-            name: env!("CARGO_PKG_NAME").to_string(),
-            version: env!("CARGO_PKG_VERSION").to_string(),
-        },
-    })
-}
-
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     cats_common::init_tracing();
@@ -85,9 +61,13 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             .name("translation-core-healthz".into())
             .spawn(move || {
                 actix_web::rt::System::new().block_on(async move {
-                    let srv =
-                        HttpServer::new(|| App::new().route("/healthz", web::get().to(healthz)))
-                            .bind(&http_bind_addr);
+                    let srv = HttpServer::new(|| {
+                        App::new().route(
+                            "/healthz",
+                            web::get().to(translation_core::healthz::healthz),
+                        )
+                    })
+                    .bind(&http_bind_addr);
                     match srv {
                         Ok(s) => {
                             info!(addr = %http_bind_addr, "healthz listening");

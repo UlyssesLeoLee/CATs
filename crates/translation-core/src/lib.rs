@@ -33,6 +33,7 @@ pub fn name() -> &'static str {
 pub mod ai_gateway;
 pub mod db;
 pub mod glossary;
+pub mod healthz;
 pub mod qa;
 pub mod service;
 pub mod tm;

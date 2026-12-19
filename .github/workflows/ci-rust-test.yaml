@@ -301,8 +301,58 @@ jobs:
           run_suite project-service      project_db      integration
           run_suite file-service         file_db         integration
           run_suite notification-service notification_db integration
+          # WBS Sprint4 T-28: audit/task 接入真 PG e2e（各自 tests/e2e_real_pg.rs
+          # 带 #[ignore = "e2e-needs-real-pg: ..."]；全 target 模式也会带上
+          # 各自 readyz.rs 里那条「DB 可达 → 200」的 ignored 用例）。
+          run_suite audit-service        audit_db
+          run_suite task-service         task_db
           if [ -n "$failed" ]; then
             echo "### 以下 e2e suite 失败（串行跑完才汇总，不早停）:${failed}"
             exit 1
           fi
           echo "### 全部 e2e suite 通过"
+
+      # T-23: EXPLAIN 实测归档（CI 实证路线，与 T-33 先例一致）。
+      # 判据: 真 PG 18 上 EXPLAIN (ANALYZE, BUFFERS) 原始 plan 输出归档。
+      # 本机无 PG/docker daemon，故借本 job 已有的 pgvector/pgvector:pg18
+      # service + init-databases.sh 灌好的 migration 执行。
+      # 放在全部 e2e suite 之后: seed 数据不污染任何测试。
+      # SQL 按 `-- @database <db>` 标记分段（project_db: Q1/Q3/Q4，
+      # task_db: Q2/Q5），awk 拆段后逐库 psql -f，原始输出写
+      # explain-archive/<db>.txt。失败不阻塞流水线（continue-on-error），
+      # 但会在步骤输出与归档 txt 里明确标 FAILED，且本步骤以非零退出
+      # 在 CI 界面上显示为红叉（被 continue-on-error 吞掉前已留痕）。
+      - name: EXPLAIN hot-query archive (T-23)
+        continue-on-error: true
+        run: |
+          set -uo pipefail
+          mkdir -p explain-archive
+          awk '/^-- @database /{db=$3; next} db!=""{print > ("explain-archive/" db ".queries.sql")}' \
+            deploy/scripts/explain-hot-queries.sql
+          failed=""
+          for f in explain-archive/*.queries.sql; do
+            db="$(basename "$f" .queries.sql)"
+            echo "=== EXPLAIN archive -> ${db} ==="
+            if psql -v ON_ERROR_STOP=1 -h 127.0.0.1 -p 5432 -U postgres \
+                 -d "$db" -f "$f" > "explain-archive/${db}.txt" 2>&1; then
+              echo "OK ${db} -> explain-archive/${db}.txt"
+            else
+              echo "FAILED ${db} (psql 非零退出，原始错误见 explain-archive/${db}.txt)"
+              failed="${failed} ${db}"
+            fi
+          done
+          if [ -n "$failed" ]; then
+            echo "### T-23 EXPLAIN 归档部分失败（不阻塞，已如实标记）:${failed}"
+            exit 1
+          fi
+          echo "### T-23 EXPLAIN 归档完成: project_db + task_db"
+
+      - name: Upload EXPLAIN hot-query archive (T-23)
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: explain-hot-queries
+          path: explain-archive/
+          retention-days: 30
+          if-no-files-found: warn

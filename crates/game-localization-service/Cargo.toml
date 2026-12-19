@@ -1,0 +1,23 @@
+[package]
+name        = "game-localization-service"
+description = "CATs 游戏本地化域: EngineAdapter (Unity/Unreal/Godot) + GameLocaleUnit 统一中间表示 + 增量抽取 (Sprint 4 T-38, per CATs-DD-MOD-003)"
+version.workspace      = true
+edition.workspace      = true
+rust-version.workspace = true
+license.workspace      = true
+authors.workspace      = true
+repository.workspace   = true
+
+[dependencies]
+cats-common = { path = "../common" }
+serde       = { workspace = true }
+serde_json  = { workspace = true }
+thiserror   = { workspace = true }
+tracing     = { workspace = true }
+actix-web   = { workspace = true }
+tokio       = { workspace = true }
+
+[dev-dependencies]
+
+[lints]
+workspace = true

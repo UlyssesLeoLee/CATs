@@ -542,7 +542,7 @@ RULES = [
     {
         "num": 5,
         "name": "envoy 每个 filter 都有 typed_config",
-        "scope": "deploy/envoy-mvp.yaml（**仅此一份**；k3s ConfigMap 里的 envoy 不在本条范围内）",
+        "scope": "全仓发现的每份 envoy 配置（deploy/envoy-mvp.yaml + k3s ConfigMap 内嵌；T-29 扩展）",
         "cases": [
             _c("negative",
                "删掉 envoy bootstrap 里 router filter 的 typed_config",
@@ -853,8 +853,7 @@ COVERAGE = [
     {
         "num": 5,
         "desc": "把**生产那份**（k3s ConfigMap）envoy 的 router filter typed_config 删掉 —— "
-                "期望规则 5 报出来",
-        "expect": "miss",
+                "期望规则 5 报出来（T-29 已扩展扫描范围，缺口关闭）",
         "mutate": lambda sb: drop_router_typed_config(sb, K3S_ENVOY),
         "must": [r"规则 5"],
     },
@@ -995,8 +994,8 @@ SABOTAGE = [
         "desc": "把规则 5 的 envoy filter 遍历清空（等于没查任何 filter）",
         "mutate": lambda sb: sb.sub(
             LINT_REL,
-            '        for filt in fc.get("filters") or []:',
-            "        for filt in []:"),
+            '            for filt in fc.get("filters") or []:',
+            "            for filt in []:"),
         "silent_patterns": [r"缺 typed_config"],
     },
     {

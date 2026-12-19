@@ -119,11 +119,11 @@ pub async fn get_user(
     checker: web::Data<Arc<RbacChecker>>,
     path: web::Path<String>,
 ) -> impl Responder {
-    if let Err((st, eb)) =
-        crate::rbac::enforce(checker.get_ref(), &req_http, "/v1/users/{id}", "GET").await
-    {
-        return HttpResponse::build(st).json(eb);
-    }
+    let auth =
+        match crate::rbac::enforce(checker.get_ref(), &req_http, "/v1/users/{id}", "GET").await {
+            Ok(a) => a,
+            Err((st, eb)) => return HttpResponse::build(st).json(eb),
+        };
     let id_str = path.into_inner();
     let id = match Uuid::parse_str(&id_str) {
         Ok(u) => u,
@@ -135,6 +135,17 @@ pub async fn get_user(
             });
         }
     };
+    // ADR-011 行级归属（D-1 收紧读 / 自助写）: 普通 User 只能read自己的档案;
+    // 特权角色（Sponsor / ArchitectLead / DatabaseLead / QualityLead）不受限。
+    if let Some(actor) = auth.user_id {
+        if let Err(err) = cats_rbac::check_user_row_access(&auth.roles, actor, id) {
+            return HttpResponse::Forbidden().json(ErrorBody {
+                error: "operation_not_permitted".to_string(),
+                message: "row ownership: User may only read own profile".to_string(),
+                detail: Some(err.to_string()),
+            });
+        }
+    }
     match db::find_by_id(pool.get_ref(), id).await {
         Ok(Some(p)) => HttpResponse::Ok().json(GetUserResponse::from(p)),
         Ok(None) => HttpResponse::NotFound().json(ErrorBody {
@@ -158,11 +169,11 @@ pub async fn update_user(
     path: web::Path<String>,
     body: web::Json<UpdateUserRequest>,
 ) -> impl Responder {
-    if let Err((st, eb)) =
-        crate::rbac::enforce(checker.get_ref(), &req_http, "/v1/users/{id}", "PUT").await
-    {
-        return HttpResponse::build(st).json(eb);
-    }
+    let auth =
+        match crate::rbac::enforce(checker.get_ref(), &req_http, "/v1/users/{id}", "PUT").await {
+            Ok(a) => a,
+            Err((st, eb)) => return HttpResponse::build(st).json(eb),
+        };
     let id_str = path.into_inner();
     let id = match Uuid::parse_str(&id_str) {
         Ok(u) => u,
@@ -174,6 +185,17 @@ pub async fn update_user(
             });
         }
     };
+    // ADR-011 行级归属（D-1 收紧读 / 自助写）: 普通 User 只能update自己的档案;
+    // 特权角色（Sponsor / ArchitectLead / DatabaseLead / QualityLead）不受限。
+    if let Some(actor) = auth.user_id {
+        if let Err(err) = cats_rbac::check_user_row_access(&auth.roles, actor, id) {
+            return HttpResponse::Forbidden().json(ErrorBody {
+                error: "operation_not_permitted".to_string(),
+                message: "row ownership: User may only update own profile".to_string(),
+                detail: Some(err.to_string()),
+            });
+        }
+    }
     let req = body.into_inner();
     // display_name 长度校验 (避免空字符串覆盖)
     if let Some(d) = &req.display_name {

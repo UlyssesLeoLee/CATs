@@ -68,9 +68,66 @@ check(onlyCss.length === 0, "CSS 里的令牌都在文档里", onlyCss.join(", "
 check(onlyDoc.length === 0, "文档里的令牌都在 CSS 里", onlyDoc.join(", "));
 check(valueDiff.length === 0, "同名令牌取值一致", valueDiff.join(" | "));
 
+// ---- T-36（Sprint 4）：packages/tokens 三件套 + toon3d.ts 逐值一致 ----
+// 三件套由 sync-tokens.mjs 从客户端 CSS 生成；这里证明它们没有漂移。
+const TRIO = join(REPO, "packages", "tokens");
+const trioCssP = join(TRIO, "tokens.css");
+const trioJsonP = join(TRIO, "tokens.json");
+const trioTsP = join(TRIO, "tokens.ts");
+const toon3dP = join(CLIENT, "src", "lib", "toon3d.ts");
+for (const p of [trioCssP, trioJsonP, trioTsP, toon3dP]) {
+  check(existsSync(p), `存在 ${p.replace(REPO + "\\", "")}`);
+}
+if ([trioCssP, trioJsonP, trioTsP, toon3dP].every(existsSync)) {
+  const trioCss = readFileSync(trioCssP, "utf8");
+  const trioTokens = new Map();
+  for (const m of trioCss.matchAll(/(--toon-[a-z0-9-]+)\s*:\s*([^;]+);/g)) {
+    trioTokens.set(m[1], m[2].trim().toLowerCase());
+  }
+  const trioDiff = [...cssTokens.keys()].filter((k) => trioTokens.get(k) !== cssTokens.get(k));
+  check(trioTokens.size === cssTokens.size && trioDiff.length === 0,
+    "tokens.css ↔ 客户端 CSS 逐值一致", trioDiff.join(", "));
+
+  const trioJson = JSON.parse(readFileSync(trioJsonP, "utf8")).toon || {};
+  const jsonDiff = [...cssTokens.keys()].filter((k) => String(trioJson[k]).toLowerCase() !== cssTokens.get(k));
+  check(Object.keys(trioJson).length === cssTokens.size && jsonDiff.length === 0,
+    "tokens.json ↔ 客户端 CSS 逐值一致", jsonDiff.join(", "));
+
+  const trioTs = readFileSync(trioTsP, "utf8");
+  const tsTokens = new Map();
+  for (const m of trioTs.matchAll(/"(--toon-[a-z0-9-]+)"\s*:\s*"([^"]+)"/g)) {
+    tsTokens.set(m[1], m[2].trim().toLowerCase());
+  }
+  const tsDiff = [...cssTokens.keys()].filter((k) => tsTokens.get(k) !== cssTokens.get(k));
+  check(tsTokens.size === cssTokens.size && tsDiff.length === 0,
+    "tokens.ts TOON_TOKENS ↔ 客户端 CSS 逐值一致", tsDiff.join(", "));
+
+  // toon3d.ts 的 TOON（10 色）与 TOON_SPEC（9 参数）—— 3D 视口侧的同源常量
+  const toon3d = readFileSync(toon3dP, "utf8");
+  const toonBlock = (toon3d.match(/export const TOON = \{([\s\S]*?)\} as const;/) || [])[1] || "";
+  const specBlock = (toon3d.match(/export const TOON_SPEC = \{([\s\S]*?)\} as const;/) || [])[1] || "";
+  const camel = (n) => n.replace("--toon-", "").replace(/-([a-z0-9])/g, (_, c) => c.toUpperCase());
+  const colorDiff = [];
+  for (const [n, v] of cssTokens) {
+    if (!/^#[0-9a-f]{6}$/.test(v)) continue;
+    if (["--toon-surface","--toon-surface-2","--toon-text","--toon-text-muted","--toon-on-ink","--toon-on-fill","--toon-danger-text"].includes(n)) continue;
+    const m = toonBlock.match(new RegExp(camel(n) + '\\s*:\\s*"(#[0-9a-fA-F]{6})"'));
+    if (!m || m[1].toLowerCase() !== v) colorDiff.push(n);
+  }
+  check(colorDiff.length === 0, "toon3d.ts TOON 色板 ↔ CSS 色板逐值一致", colorDiff.join(", "));
+  const specMap = { celSteps: "--toon-cel-steps", celShadow: "--toon-cel-shadow", celMid: "--toon-cel-mid", outlinePx: "--toon-outline-px", outlineRatio: "--toon-outline-ratio", halftoneDot: "--toon-halftone-dot", halftoneGap: "--toon-halftone-gap", halftoneAlpha: "--toon-halftone-alpha", panelBorder: "--toon-panel-border" };
+  const specDiff = [];
+  for (const [k, n] of Object.entries(specMap)) {
+    const m = specBlock.match(new RegExp(k + "\\s*:\\s*([0-9.]+)"));
+    const want = parseFloat(cssTokens.get(n));
+    if (!m || parseFloat(m[1]) !== want) specDiff.push(k);
+  }
+  check(specDiff.length === 0, "toon3d.ts TOON_SPEC ↔ CSS 渲染参数逐值一致", specDiff.join(", "));
+}
+
 console.log(
   failed === 0
-    ? "\n结论: 全部通过（设计书与实现同规格）"
-    : `\n结论: ${failed} 项失败 —— 文档与实现已漂移`,
+    ? "\n结论: 全部通过（设计书 / 客户端 CSS / packages/tokens 三件套 / toon3d.ts 同规格）"
+    : `\n结论: ${failed} 项失败 —— 令牌已漂移`,
 );
 process.exit(failed === 0 ? 0 : 1);

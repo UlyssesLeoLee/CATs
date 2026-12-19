@@ -38,6 +38,8 @@ members = [
     "crates/cats-ai-gateway",
     # 测试基础设施 (per CATs_测试Mock项目设计书_v1.0)
     "crates/cats-mock",
+    # 游戏本地化域 (Sprint 4 T-38 / D-5 拍板 A 案, 设计书 §11 Phase 1 骨架)
+    "crates/game-localization-service",
 ]
 
 # workspace 共享包元信息

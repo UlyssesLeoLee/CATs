@@ -1286,6 +1286,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "game-localization-service"
+version = "0.1.0"
+dependencies = [
+ "actix-web",
+ "cats-common",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
 name = "generic-array"
 version = "0.14.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
