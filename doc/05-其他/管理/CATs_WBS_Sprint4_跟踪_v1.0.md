@@ -153,7 +153,7 @@
 | **T-31** | 文档「28 条」残留清理（~22 处） | 架构师 Lead | S3 §5A.4 | P2 | 全树 grep「28 条」错误码语境零残留（模块设计书 4 / 告警规则 3 / Sprint1 复盘 5 / 启动会议程 4 / 任务拆解 1 / MVP 商业版 5） |
 | **T-32** | BACKEND_STATUS_v0.4 覆盖清单订正 | QA Lead | S3 §5A.4 | ✅ 完成 | **2026-12-19 收口**：§4.1t-3 v0.5 订正节落盘（原文不改写，冲突处以订正节为准）；现状基线 = PR #26 合入树；剩余缺口与 T-26/T-27/T-28 工单一一对齐 |
 | **T-26** | translation-core /healthz 请求级覆盖 | QA Lead | S3 §5A.4 | ✅ 完成 | **2026-12-20 收口**：healthz 从 main.rs 移入 lib（src/healthz.rs），tests/healthz.rs 请求级用例（actix_test 起真实路由，断言 200 + status/app.name/app.version 形状）——**1 passed/0 failed**，零新增 ignored。形态设计：healthz 无 DB/gRPC 依赖故可纯请求级；readyz 类需依赖的用例形态沿用 notification-service/tests/readyz.rs 先例 |
-| **T-27** | task-service 4 条路由覆盖 | QA Lead | S3 §5A.4 | P2 | POST/GET /v1/tasks、GET/PATCH /v1/tasks/{id}… 4 条请求级用例本地可跑且绿 |
+| **T-27** | task-service 4 条路由覆盖 | QA Lead | S3 §5A.4 | ✅ 完成 | **2026-12-20 收口**：tests/t27_routes.rs 6 条请求级用例（POST/GET /v1/tasks、GET /v1/tasks/{id}、PATCH /v1/tasks/{id}/status 的 401 路径 + 400 校验 + Guest 401 语义），真实路由+真实 extractor，connect_lazy 不连 PG——**6 passed/0 failed**，clippy 干净。201/200 成功路径由 e2e_real_pg.rs（CI real-PG）覆盖 |
 | **T-23** | T-04 SQL EXPLAIN 真实 PG 18.6 复跑 | DBA Lead | S3 遗留 | P2 | 真实 DDL 部署后 5 核心 query EXPLAIN 报告 v1.2 落盘（含 `game_locale_units` 2 索引若 T-38 实施） |
 | **T-22** | Kafka K3s 阶段二 | SRE 平台 Lead | S3 遗留（已顺延一次） | P3 | StatefulSet 实际部署 + Debezium Connect manifest + CI 打通；**SRE 超限时可再顺延 Sprint 5** |
 | **T-34** | ULYS-135 cats-mock 五靶整体回归实跑 | QA Lead | 新增（合入未跑） | ✅ 完成 | **2026-12-20 收口**：cargo test -p cats-mock --locked 全绿——lib 98 + aci 3 + module_switch 9 + it_e2e_compose 25 + st_regression 28 + ut_mock_basics 43 = **206 passed / 0 failed**，doc-test 1 passed / 5 ignored；报告落盘 crates/cats-mock/docs/CATs_cats-mock_回归报告_Sprint4_v1.0.md（含命令/环境/逐靶明细） |
