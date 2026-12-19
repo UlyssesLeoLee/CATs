@@ -47,7 +47,7 @@ UPSTREAM_TIMEOUT_SECS default 5
 - 接口设计: `doc/03-详细设计/接口设计/CATs_接口设计书_v2.0.md`
 - 微服务架构: `doc/02-基础设计/架构设计/CATs_微服务架构设计书_v1.0.md` §4.1
 - 权限矩阵: `doc/05-其他/管理/CATs_权限矩阵_v1.0.md` §3
-- 错误码表: `doc/05-其他/管理/CATs_错误码表_v1.0.md` §3 (28 条 snake_case)
+- 错误码表: `doc/05-其他/管理/CATs_错误码表_v1.0.md` §3 (28 行 / 27 条唯一 snake_case)
 
 ## 作者署名
 

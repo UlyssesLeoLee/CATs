@@ -15,7 +15,7 @@
 | 作者 | 架构师 + Rust Lead + DBA（worker 代签 per DEC-008） |
 | 状态 | 评审前草稿（v2.0+2 patch 落地，DDD Review 6 角色 7 天内 9/8 截止已逾期 3 天 — 留 Sprint 1 末补评审） |
 | 密级 | 仅社内 |
-| 上游文档 | [CATs 微服务架构设计书 v1.0](../../02-基础设计/架构设计/CATs_微服务架构设计书_v1.0.md)、[CATs 技术选型书 v2.0](../../02-基础设计/技术选型/CATs_技术选型书_v2.0.md)、[CATs 命名变更说明](../../02-基础设计/架构设计/CATs_命名变更说明.md)、[CATs_技术基线 v1.0](../../02-基础设计/技术选型/CATs_技术基线_v1.0.md)（**§1 PostgreSQL 18.6 + pgvector 0.8.6**）、[OFCAT 接口设计书 v1.0（历史/旧架构参考，格式沿用）](./OFCAT_接口设计书_v1.0.md) |
+| 上游文档 | [CATs 微服务架构设计书 v1.0](../../02-基础设计/架构设计/CATs_微服务架构设计书_v1.0.md)、[CATs 技术选型书 v2.0](../../02-基础设计/技术选型/CATs_技术选型书_v2.0.md)、[CATs 命名变更说明](../../02-基础设计/架构设计/CATs_命名变更说明.md)、[CATs_技术基线 v1.0](../../02-基础设计/技术选型/CATs_技术基线_v1.0.md)（**§1 PostgreSQL 18.6 + pgvector 0.8.6**）、[CATs 游戏本地化模块设计书 v1.0](../模块设计/CATs_游戏本地化模块设计书_v1.0.md)、[OFCAT 接口设计书 v1.0（历史/旧架构参考，格式沿用）](./OFCAT_接口设计书_v1.0.md) |
 
 ### 修订履历
 
@@ -26,6 +26,7 @@
 | **2.1** | **2026-08-26** | **架构师 + Rust Lead + DBA** | **基线升级：PostgreSQL 引用统一引用 CATs_技术基线_v1.0 §1（PostgreSQL 18.6 + pgvector 0.8.6）** |
 | **v2.0+1** | **2026-09-01** | **架构师 Lead**（Mavis 接手 agent per DEC-008） | **启动会决议 1 升版 patch**（worktree 落地，9/11 12ffd31 cherry-pick 到 main）：§3.5 错误响应格式（HTTP + gRPC status 映射 + 错误码表 v1.0 §3 引用）+ §6.1 auth-service + §6.2 user-service + §7 接口版本控制 + §8 已知缺口 9 项 + §9 关联文档扩展 |
 | **v2.0+2** | **2026-09-11** | **架构师 Lead**（Mavis 接手 agent per DEC-008） | **决议 1 §8 缺口 8.1/8.5/8.6 补 + 0eb1e9f 草稿 doc drift 修正**（per §10 完整记录） |
+| 2.1（游戏本地化，并入自 translation-automation-gaps 分支） | 2026-08-18 | 架构师 | 新增 §4.7 `game-localization-service` 接口契约，承接《CATs 游戏本地化模块设计书 v1.0》 |
 
 ### 审批栏
 
@@ -507,7 +508,7 @@ message TranslatedSegment { string segment_id = 1; string target_text = 2; strin
 
 > **v1.0 升 v2.0 patch 章节**（per 启动会决议 1，9/6 截止；架构师 Lead 主责 + Rust Lead 共同）
 >
-> 错误码表 v1.0（commit `2146f53`）已基线化 28 条错误枚举（§3 错误码分类 / §4 auth-service 端点矩阵 / §5 审计事件类型映射），本节定义**统一的 HTTP + gRPC 错误响应 schema** 引用错误码表。
+> 错误码表 v1.0（commit `2146f53`）已基线化 28 行错误枚举（唯一 **27 条**，口径见错误码表 §3.1；§3 错误码分类 / §4 auth-service 端点矩阵 / §5 审计事件类型映射），本节定义**统一的 HTTP + gRPC 错误响应 schema** 引用错误码表。
 
 ### 3.5.1 HTTP REST 错误响应格式
 
@@ -527,7 +528,7 @@ ErrorBody:
   required: [error, message]
   properties:
     error:
-      $ref: '#/components/schemas/ErrorCode'  # 28 条 snake_case 枚举 per 错误码表 §3
+      $ref: '#/components/schemas/ErrorCode'  # 27 条唯一 snake_case 枚举 per 错误码表 §3
     message:
       type: string
       description: 人类可读错误描述（i18n 前缀，默认 en-US，per 错误码表 §2.1）
@@ -539,8 +540,8 @@ ErrorBody:
 
 **v2.0+1 草稿 5 字段 schema 标记为已废止**：v2.0+2 升版起，5 字段 (error + code + message + request_id + details) 不再使用，统一为 3 字段。v2.0+1 草稿保留供 DDD Review 阶段做 git history 引用 (per 守门 #1 禁回溯叙事)。
 
-**OpenAPI 同步**：v1.0.1 加 `components.schemas.ErrorBody` (3 字段) + `components.schemas.ErrorCode` (28 条枚举)，文件路径 `api/openapi/cats-openapi-v1.0.1.yaml`。
-**proto 同步**：`proto/cats/v1/common.proto` 加 `message ErrorBody` (3 字段) + `enum ErrorCode` (28 条枚举)。
+**OpenAPI 同步**：v1.0.1 加 `components.schemas.ErrorBody` (3 字段) + `components.schemas.ErrorCode` (27 条唯一枚举)，文件路径 `api/openapi/cats-openapi-v1.0.1.yaml`。
+**proto 同步**：`proto/cats/v1/common.proto` 加 `message ErrorBody` (3 字段) + `enum ErrorCode` (27 条唯一枚举)。
 
 ### 3.5.2 gRPC Status Code 映射
 
@@ -609,9 +610,9 @@ gRPC 状态码与 HTTP 状态码 + 业务错误码的映射（per 决议 1 + 决
 
 ### 3.5.4 错误码表 v1.0 反向引用
 
-> **v2.0+2 patch 强化**：从 v2.0+1 "占位引用" 升级为 v2.0+2 "实证反向引用" — 28 条枚举已落地到 `api/openapi/cats-openapi-v1.0.1.yaml` (lines 207-241) + `proto/cats/v1/common.proto` (lines 26-83 ErrorCode enum)。
+> **v2.0+2 patch 强化**：从 v2.0+1 "占位引用" 升级为 v2.0+2 "实证反向引用" — 27 条唯一枚举已落地到 `api/openapi/cats-openapi-v1.0.1.yaml` (lines 207-241) + `proto/cats/v1/common.proto` (lines 26-83 ErrorCode enum)。
 
-- **§3 错误码分类 27 条 unique (per v2.0+2 实际枚举)**：本节 §3.5.1 `ErrorBody.error` enum 已枚举全部 28 条 (含 1 重复 `user_inactive` 在 §3.3 + §3.7)，落地于 OpenAPI v1.0.1 `components.schemas.ErrorCode.enum` + proto `enum ErrorCode`。原始 28 条 per 错误码表 v1.0 §3 (commit `2146f53`)
+- **§3 错误码分类 27 条 unique (per v2.0+2 实际枚举)**：错误码表 §3 **列 28 行**（5 + 8 + 6 + 2 + 4 + 3），其中 `user_inactive` 在 §3.3（鉴权）+ §3.7（业务规则）**各列一次**，故**唯一错误码 27 条**（口径见错误码表 §3.1，commit `2146f53`）。本节 §3.5.1 `ErrorBody.error` enum 已枚举这 **27 条唯一值**，落地于 OpenAPI v1.0.1 `components.schemas.ErrorCode.enum` + proto `enum ErrorCode`
 - **§4 auth-service 端点矩阵**：见 §6.1 auth-service 详细 schema（本节下方）。OpenAPI v1.0.1 已加 `/auth/login`、`/auth/refresh`、`/auth/logout`、`/auth/me` 4 端点的 4xx/5xx 响应 schema 引用 `$ref '#/components/schemas/ErrorBody'`
 - **§5 审计事件类型映射**：所有 4xx/5xx 必须产生 `audit.event` Kafka topic（per 错误码表 v1.0 §5.2 + 决议 10 K3s 阶段二）。当前 Sprint 1 用 `DbAuditSink` 兜底（per commit `2146f53`），Kafka topic 物理发布留 K3s 阶段二
 - **错误码表 v1.0 升版预期**：v1.0 → v1.1 升版触发条件 per 错误码表 §8.1 (新增业务端点 / 新增微服务 / HTTP/gRPC code 映射变更 / 业务规则变更)，DDD Review 阶段由 Mavis 补跑 `git log -1 --format='%H %s' -- <path>` 实证 commit hash (per 错误码表 §0.2 已知缺口)
@@ -629,7 +630,7 @@ gRPC 状态码与 HTTP 状态码 + 业务错误码的映射（per 决议 1 + 决
 | 维度 | §1.3 通用高层信封 (v2.0 大版本基线) | §3.5 Sprint 1 落地 schema (v2.0+2 patch) |
 |------|----------------------------------|--------------------------------------|
 | **字段数** | 4 (嵌套) | 3 (扁平) |
-| **错误码** | `error.code` (SCREAMING_SNAKE_CASE, 11 大类 per §1.4) | `error` (snake_case, 28 条业务子类 per 错误码表 §3) |
+| **错误码** | `error.code` (SCREAMING_SNAKE_CASE, 11 大类 per §1.4) | `error` (snake_case, 27 条业务子类 per 错误码表 §3) |
 | **消息** | `error.message` | `message` |
 | **追踪** | `error.trace_id` | (走 OTel propagation, 不强制进 body) |
 | **详情** | `error.details` (object) | `detail` (string, 单值) |
@@ -776,6 +777,50 @@ gRPC 状态码与 HTTP 状态码 + 业务错误码的映射（per 决议 1 + 决
 该事件是任务整体完成判定的关键信号之一，task-service 消费后综合各阶段状态判定任务是否 `completed`/`partially_failed`。
 
 **`dub`（TTS 配音）**：MVP 不实现，`render_kind=dub` 当前直接返回 `status=failed, error_code=NOT_IMPLEMENTED`，接口预留，符合技术选型书 ADR「MVP 只留接口钩子」。
+
+---
+
+### 4.7 game-localization-service
+
+**职责**：游戏本地化引擎适配（Unity/Unreal/Godot），承接《CATs 游戏本地化模块设计书 v1.0》§2 的 `EngineAdapter` 抽象，将三引擎的抽取/回写差异收敛在本服务，产出统一中间表示 `GameLocaleUnit` 后同步调用 `translation-core.TranslateBatch`（§3.10）复用现有 TM/术语/QA 管线。与其余 6 个媒体处理服务同为**无独立数据库对外 REST**，业务数据落 `project_db.game_locale_units`（数据库设计书 §4.9），供 project-service 侧统一按项目查询。
+
+**对外 REST（供 `cats-gameloc-cli` 与三引擎 Editor 插件调用，经 Envoy Gateway）**：
+
+| Method | Path | 说明 | 认证 | 幂等性 |
+|---|---|---|---|---|
+| POST | `/v1/game-localization/extract` | 上传引擎工程解析产物（Unity YAML/Unreal `.manifest`+`.archive`/Godot `.po`）或已在本地解析好的 `GameLocaleUnit[]` JSON（私有化"本地解析模式"，游戏本地化模块设计书 §10.3），触发抽取入库 | Bearer | 否（`Idempotency-Key`，同一批次重复提交不产生重复 `game_locale_units` 行） |
+| GET | `/v1/game-localization/projects/{project_id}/units` | 查询已抽取的 `GameLocaleUnit` 列表（分页，按 `engine`/`sync_status` 过滤） | Bearer | 是 |
+| POST | `/v1/game-localization/projects/{project_id}/translate` | 对指定 `unit_id` 集合（或"全部未翻译"）触发翻译，内部转换为 `TranslateBatch` 调用 | Bearer | 否（`Idempotency-Key`） |
+| GET | `/v1/game-localization/projects/{project_id}/inject` | 按引擎格式导出回写产物（Unity `.asset` 增量/Unreal `.archive`/Godot `.po`/`.csv`），供 CI 拉取后执行编译步骤（游戏本地化模块设计书 §5.1「Compile Text」由客户 CI 自行完成，本接口只产出编译前产物） | Bearer | 是（只读导出） |
+| GET | `/v1/game-localization/projects/{project_id}/qa-report` | 伪本地化/字体缺字/疑似溢出等 §9 类检查结果汇总 | Bearer | 是 |
+
+**`POST /v1/game-localization/extract` 请求示例**：
+```json
+{
+  "project_id": "prj_01HZX...",
+  "engine": "godot",
+  "units": [
+    {
+      "unit_id": "godot://dialogue/greeting_001",
+      "source_text": "Hello, traveler!",
+      "context_hint": "NPC 村长首次见面台词",
+      "placeholders": [],
+      "rich_text_dialect": "none",
+      "engine_meta": { "pot_context": "dialogue", "msgid_hash": "a1b2c3" }
+    }
+  ]
+}
+```
+`units[].*` 字段结构对应游戏本地化模块设计书 §3 `GameLocaleUnit`，`engine_meta` 原样透传不做通用化解析。
+
+**响应 202**（异步入库，增量抽取按 `content_hash` 去重，游戏本地化模块设计书 §10.2）：
+```json
+{ "accepted_count": 1, "unchanged_count": 0, "new_or_changed_count": 1 }
+```
+
+**内部同步调用**：`翻译` 接口内部将 `GameLocaleUnit[]` 转换为 `translation-core.TranslateBatch`（§3.10）的 `Segment[]`（`segment_id = unit_id`），`context_hint` 注入翻译请求供 AI 网关理解场景；`占位符`/`复数规则` 校验复用 `tag_protector` 模块扩展的 `unity_richtext`/`unreal_ftext`/`bbcode` 方言规则（游戏本地化模块设计书 §4.4/§5.3）。
+
+**异步事件**：Topic `project.events` 内新增 `event_type='game_locale.units_extracted'`（`project_id, engine, new_or_changed_count`），供 report-service 统计游戏本地化用量；`game_locale.injection_ready`（导出产物就绪，供 notification-service 提醒项目方拉取）。
 
 ---
 
@@ -1171,11 +1216,11 @@ CREATE INDEX idx_users_role ON users(role);
 
 ### 8.1 §3.5 ErrorBody.error 枚举对齐未实测
 
-- v1.0+1 §6.11 + 决议 10 显式要求 `api/openapi/cats-openapi-v1.yaml` ErrorBody.error 枚举对齐错误码表 v1.0 §3 全部 28 条
+- v1.0+1 §6.11 + 决议 10 显式要求 `api/openapi/cats-openapi-v1.yaml` ErrorBody.error 枚举对齐错误码表 v1.0 §3 全部 27 条唯一值（该表 §3 列 28 行，`user_inactive` 重复列 1 次）
 - 本文档 §3.5 仅定义 schema 结构 + 引用错误码表，**实际 enum diff 校验在决议 10 T-07 实施时做（9/27 截止）**
 - **v2.0+2 patch 状态**（2026-09-11 09:30 JST）：**已落地** ✅
-  - `api/openapi/cats-openapi-v1.0.1.yaml` 加 `components.schemas.ErrorCode` enum 28 条（line 207-241）
-  - `proto/cats/v1/common.proto` 加 `enum ErrorCode` 28 条 (line 26-83)
+  - `api/openapi/cats-openapi-v1.0.1.yaml` 加 `components.schemas.ErrorCode` enum 27 条唯一（line 207-241）
+  - `proto/cats/v1/common.proto` 加 `enum ErrorCode` 27 条唯一 (line 26-83)
   - §3.5.1 schema 修正为 3 字段（per Rust impl + 错误码表 §2.1）
   - 决议 10 错误码引用闭环前置工作完成（OpenAPI + proto 同步落地），留 9/27 完整 T-07 实施
 
@@ -1205,7 +1250,7 @@ CREATE INDEX idx_users_role ON users(role);
 - **v2.0+2 patch 状态**（2026-09-11 09:30 JST）：**已落地** ✅
   - 新增 `api/openapi/cats-openapi-v1.0.1.yaml` (升 1.0.0 → 1.0.1)
   - 加 `components.schemas.ErrorBody` (3 字段, per Rust impl)
-  - 加 `components.schemas.ErrorCode` (28 条 snake_case 枚举, per 错误码表 §3)
+  - 加 `components.schemas.ErrorCode` (27 条唯一 snake_case 枚举, per 错误码表 §3)
   - 加 `components.responses` (BadRequest / Unauthorized / NotFound / Conflict / RateLimited / InternalError, 6 复用响应)
   - 决议 10 9/27 截止前 1 个工作日已落地（v2.0+2 提前 16 天）
 
@@ -1216,7 +1261,7 @@ CREATE INDEX idx_users_role ON users(role);
 - 决议 10 明确 proto v1.0.1 升级 9/27 截止
 - **v2.0+2 patch 状态**（2026-09-11 09:30 JST）：**已落地** ✅
   - `proto/cats/v1/common.proto` 加 `message ErrorBody` (3 字段, per Rust impl)
-  - 加 `enum ErrorCode` (28 条 snake_case 枚举, per 错误码表 §3)
+  - 加 `enum ErrorCode` (27 条唯一 snake_case 枚举, per 错误码表 §3)
   - 决议 10 9/27 截止前 1 个工作日已落地
 
 ### 8.7 alertmanager rules 草稿未在本章
@@ -1246,16 +1291,16 @@ CREATE INDEX idx_users_role ON users(role);
 |------|------|------|
 | 启动会决议纪要 v1.0 | `doc/05-其他/会议记录/CATs_M1_Sprint1_启动会决议纪要_v1.0.md` | 决议 1 通过方案 A + 决议 7 user-service schema 纳入 + 决议 10 错误码引用闭环 |
 | Sprint 1 任务拆解 v1.0+2 | `doc/05-其他/管理/CATs_M1_Sprint1_任务拆解_v1.0.md` | §6.1/§6.9 已知缺口闭环 + §0.1 引用清单 |
-| 错误码表 v1.0 | `doc/05-其他/管理/CATs_错误码表_v1.0.md` | §3 错误码分类 28 条 / §4 auth-service 端点矩阵 / §5 审计事件类型映射（v2.0+2 ErrorBody schema + ErrorCode enum 引用源） |
+| 错误码表 v1.0 | `doc/05-其他/管理/CATs_错误码表_v1.0.md` | §3 错误码分类 28 行 / 27 条唯一 / §4 auth-service 端点矩阵 / §5 审计事件类型映射（v2.0+2 ErrorBody schema + ErrorCode enum 引用源） |
 | 微服务架构设计书 v1.0 | `doc/02-基础设计/架构设计/CATs_微服务架构设计书_v1.0.md` | §4.1 核心 8 MVP 服务 / §4.2 异步事件 |
 | 数据库设计书 v2.0 | `doc/03-详细设计/数据库设计/CATs_数据库设计书_v2.0.md` | §4 auth_db / user_db schema |
 | 模块设计书 v2.0（决议 2）| `doc/03-详细设计/模块设计/CATs_模块设计书_v2.0.md` | §4 错误码引用终端 |
 | Baseline 一览 v1.0 | `doc/05-其他/管理/CATs_Baseline一览_v1.0.md` | §5.1 接口契约基线 / §6 待基线化 |
 | 工作流文档 v1.0 | `doc/05-其他/CATs_工作流文档_v1.0.md` | 150 任务 ID 映射 |
 | 安全要件定义书 v1.0 | `doc/05-其他/安全/CATs_安全要件定义书_v1.0.md` | §3 认证（JWT + argon2id）|
-| **OpenAPI v1.0.1**（v2.0+2 新增）| `api/openapi/cats-openapi-v1.0.1.yaml` | §3.5 ErrorBody 3 字段 schema + §3.5 ErrorCode 28 条 enum (per §8.5 决议 10 同步落地) |
+| **OpenAPI v1.0.1**（v2.0+2 新增）| `api/openapi/cats-openapi-v1.0.1.yaml` | §3.5 ErrorBody 3 字段 schema + §3.5 ErrorCode 27 条唯一 enum (per §8.5 决议 10 同步落地) |
 | **OpenAPI v1.0.0**（基线）| `api/openapi/cats-openapi-v1.yaml` | Sprint 1 初版 3 端点 (auth/login + projects + tasks), 0 ErrorBody schema |
-| **proto v1.0.1**（v2.0+2 新增）| `proto/cats/v1/common.proto` | message ErrorBody 3 字段 + enum ErrorCode 28 条 (per §8.6 决议 10 同步落地) |
+| **proto v1.0.1**（v2.0+2 新增）| `proto/cats/v1/common.proto` | message ErrorBody 3 字段 + enum ErrorCode 27 条唯一 (per §8.6 决议 10 同步落地) |
 
 ---
 

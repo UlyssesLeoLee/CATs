@@ -8,7 +8,8 @@ info:
     **升版触发**: per `doc/03-详细设计/接口设计/CATs_接口设计书_v2.0.md` §3.5 + 启动会决议 10 (T-07 9/27)
     **基线**: v1.0.0 (`cats-openapi-v1.yaml`)
     **改动**: 加 `components.schemas.ErrorBody` (3 字段, 跟 Rust impl `crates/auth-service/src/models.rs:42` 对齐)
-             + `components.schemas.ErrorCode` enum (28 条, 引用 `doc/05-其他/管理/CATs_错误码表_v1.0.md` §3)
+             + `components.schemas.ErrorCode` enum (27 条唯一, 引用 `doc/05-其他/管理/CATs_错误码表_v1.0.md` §3
+             —— 该表列 28 行, `user_inactive` 重复列一次 ⇒ 唯一 27 条, 口径见该表 §3.1)
     **2026-10-07 追加（未升版，刻意）**: `/healthz` 的响应体统一为
              `components.schemas.HealthResponse`，并移除旧的顶层 `service` /
              `name` / `version`。这是**破坏性变更**，按 `CATs_接口设计书_v2.0.md`
@@ -177,6 +178,25 @@ paths:
                 $ref: '#/components/schemas/ErrorBody'
 
   /healthz:
+    # 2026-10-25 订正：healthz 服务在**根路径**，不在 /v1 下。
+    #
+    # 依据（envoy 权威事实，已查证）：
+    #   - `deploy/envoy-mvp.yaml`（compose 侧）与
+    #     `deploy/k3s/cats-edge/envoy-deployment.yaml` 的 ConfigMap `envoy-config`
+    #     两份配置**路由行为一致**：
+    #     `- match: { prefix: "/healthz" }` → `direct_response: { status: 200,
+    #     body: { inline_string: "ok" } }` —— **不代理**，直接回纯文本 `ok`。
+    #   - 其余路由全是 `prefix: "/v1/..."`，**没有** `prefix_rewrite` /
+    #     `strip_prefix` / `path_prefix`，路径原样透传给上游。
+    #   - 全仓 18 个服务的 `/healthz` 也都注册在**根**路径。
+    # 因此根级 `servers[0].url`（`https://api.cats.internal/v1`）会把本 path
+    # 拼成 `/v1/healthz` —— 该路径不匹配任何 envoy 路由（会 404）。
+    #
+    # OpenAPI 3.0.3 允许 path 级 `servers` 覆盖根级，故在此声明根 base。
+    # **不动** `servers[0].url`（动了会把 /auth/login 等全部路径一起搞错）。
+    servers:
+      - url: https://api.cats.internal
+        description: Root base — healthz 服务在根路径，不在 /v1 下（envoy 对 /healthz 直接 direct_response）
     get:
       summary: Health Check (per service)
       description: |
@@ -263,8 +283,14 @@ paths:
                   type: string
                   enum: [TEXT, AUDIO, VIDEO, PDF, OFFICE, GAME]
       responses:
-        '202':
-          description: Task Accepted
+        # 2026-10-25 订正：原为 '202' + "Task Accepted"。
+        # POST /v1/tasks **同步创建** task 资源并立即返回 task_id + status，
+        # 语义是"已创建"而不是"已受理" —— per RFC 9110 §15.3.3 应为 201 Created。
+        # 实现侧 task-service 本来就是 201（crates/task-service/src/handlers.rs:195
+        # `HttpResponse::Created()`），接口设计书 §3.4 也一直写"响应 201"；
+        # 本规格与 cats-bff 曾是仅有的两处 202，现一并订正为 201。
+        '201':
+          description: Task Created
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -284,7 +310,7 @@ components:
         统一错误响应 schema (per 错误码表 v1.0 §2.1 + Rust impl)
         3 字段 (error + message + detail), 跟 §1.3 高层嵌套信封 (4 字段) 不同
         §1.3 是 v2.0 大版本基线设计 (8/18 8aed5d0), §3.5 是 Sprint 1 落地 schema (per 错误码表 8/27)
-        真实落地以本 schema 为准 (3 字段, snake_case 28 codes)
+        真实落地以本 schema 为准 (3 字段, snake_case 27 codes)
       required: [error, message]
       properties:
         error:
@@ -300,8 +326,10 @@ components:
             可选上下文 (不暴露 secret / PII, 内部 detail 走 detail 不走 message, per 错误码表 §2.1)
 
     # ===========================================================
-    # ErrorCode enum (v1.0.1 新增, 28 条 snake_case 业务错误码)
-    # 引用: doc/05-其他/管理/CATs_错误码表_v1.0.md §3.2-§3.7 (28 条枚举)
+    # ErrorCode enum (v1.0.1 新增, 27 条唯一 snake_case 业务错误码)
+    # 引用: doc/05-其他/管理/CATs_错误码表_v1.0.md §3.2-§3.7 (27 条唯一枚举)
+    #       该表列 28 行 —— `user_inactive` 在 §3.3 + §3.7 重复列一次 ⇒ 唯一 27 条
+    #       (口径见该表 §3.1)
     # commit baseline: 2146f53 (T-01 实战深化, 错误码表 v1.0)
     # Single Source of Truth: 错误码表 v1.0 §3, 跟 Rust impl 一致
     # 接口设计书 v2.0+2 §3.5.4 反向引用
@@ -309,8 +337,8 @@ components:
     ErrorCode:
       type: string
       description: |
-        业务错误码枚举 (per 错误码表 v1.0 §3, 28 条, snake_case, machine-readable)
-        必须枚举本表全部 28 条值 (per 错误码表 §6.3 实施要求)
+        业务错误码枚举 (per 错误码表 v1.0 §3, 27 条唯一, snake_case, machine-readable)
+        必须枚举本表全部 27 条唯一值 (per 错误码表 §6.3 实施要求；口径见该表 §3.1)
       enum:
         # 客户端请求错误 (§3.2, 5 条)
         - invalid_request

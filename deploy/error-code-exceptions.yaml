@@ -1,0 +1,226 @@
+# CATs 错误码例外表 (双向例外表, per WBS Sprint 3 / T-11)
+#
+# 配套门禁: deploy/scripts/lint-error-codes.py
+# 规则全文见该脚本头部注释。这里只登记**已经存在、但不在 openapi ErrorCode
+# 枚举里**的错误码 —— 每一条都要能核 (evidence = 文件:行), 都要能过期
+# (源码里没了 → 门禁 FAIL, 请删这行)。
+#
+# reason 只能取这 5 个值之一:
+#   对外 / 未对外 / mock / 定义在 common 但未被 handler 使用 / 待拍板
+#
+# 本表是**登记**, 不是裁决: 把码加进 openapi 枚举 / 错误码表是 T-21 的活;
+# 本表只保证"没人偷偷加了个没人知道的错误码"。
+#
+author: "Mavis（worker 子代理, 架构师 Lead 代签 per 守门 #14 v3）"
+审批: "架构师 Lead 代签（Hermes, per DEC-008）2026-12-19 — T-25 三方集合对齐复核: openapi 27 == proto 27; Rust 30 中 16 个契约外码全部在本表登记; lint-error-codes.py 已扩展 proto↔openapi 集合一致性检查 (--selftest 4/4, 真实门禁 exit 0)"
+修订人: "Mavis（worker 子代理）"
+
+exceptions:
+  # ---------------------------------------------------------------------
+  # 对外 —— 服务真的把它放进客户端可见的错误信封 (HTTP ErrorBody.error 字段)
+  # ---------------------------------------------------------------------
+  - code: project_not_found
+    service: project-service
+    reason: 对外
+    evidence: "crates/project-service/src/handlers.rs:183"
+    since: "2026-10-25"
+    note: "404; 同一码 3 处 (183 / 329 / 373), 全部 HttpResponse::NotFound"
+  - code: file_not_found
+    service: file-service
+    reason: 对外
+    evidence: "crates/file-service/src/handlers.rs:226"
+    since: "2026-10-25"
+    note: "404; 3 处 (226 / 284 / 323)"
+  - code: file_too_large
+    service: file-service
+    reason: 对外
+    evidence: "crates/file-service/src/handlers.rs:125"
+    since: "2026-10-25"
+    note: "413 PayloadTooLarge; 超 MAX_FILE_SIZE 时返回"
+  - code: notification_not_found
+    service: notification-service
+    reason: 对外
+    evidence: "crates/notification-service/src/handlers.rs:221"
+    since: "2026-10-25"
+    note: "404; 通知不存在或已读/已删"
+  - code: task_not_found
+    service: task-service
+    reason: 对外
+    evidence: "crates/task-service/src/handlers.rs:281"
+    since: "2026-10-25"
+    note: "404; 2 处 (281 / 360)"
+  - code: route_not_rbac_mapped
+    service: file-service,notification-service,project-service,report-service,user-service
+    reason: 对外
+    evidence: "crates/file-service/src/rbac.rs:112"
+    since: "2026-10-25"
+    note: "403; 路径未映射到 RBAC 资源时返回, 5 个服务各 1 处"
+  - code: invalid_state_transition
+    service: task-service
+    reason: 对外
+    evidence: "crates/task-service/src/handlers.rs:355"
+    since: "2026-10-25"
+    note: "409; 终态 task 不可再更新"
+  - code: internal_error
+    service: common,audit-service,worker-service,translation-core,cats-mock
+    reason: 对外
+    evidence: "crates/common/src/error.rs:361"
+    since: "2026-10-25"
+    note: "CatsError::Internal → to_error_body() 固定写 internal_error; audit/worker 走 cats_error_to_response, 5xx 对客户端可见"
+  - code: conflict
+    service: common,translation-core
+    reason: 对外
+    evidence: "crates/common/src/error.rs:398"
+    since: "2026-10-25"
+    note: "From<sqlx::Error> 把 23505/23503 唯一键/外键违例映射成 Conflict (409), 经 cats_error_to_response 对外"
+  - code: validation_error
+    service: common
+    reason: 对外
+    evidence: "crates/common/src/error.rs:307"
+    since: "2026-10-25"
+    note: "CatsError::validation(); 由 From<sqlx::Error> 的 23514 check 违例触发 (400)"
+
+  # ---------------------------------------------------------------------
+  # 对外 —— cats-ai-gateway 走 §1.3 信封 (字段 code, SCREAMING_SNAKE_CASE)
+  # ---------------------------------------------------------------------
+  # 注: ai-gateway 用的是 ErrorEnvelope{error: ErrorBody{code, message,
+  # trace_id, details}}, 码值是大写; openapi ErrorCode 枚举是 snake_case
+  # 且字段名是 error。信封形状对齐归 T-13 / T-21, 本表只登记码值事实。
+  - code: VALIDATION_ERROR
+    service: cats-ai-gateway
+    reason: 对外
+    evidence: "crates/cats-ai-gateway/src/error.rs:22"
+    since: "2026-10-25"
+    note: "§1.3 信封 (大写码值 + 字段 code), 与 openapi snake_case 枚举不同族"
+  - code: PROVIDER_NOT_FOUND
+    service: cats-ai-gateway
+    reason: 对外
+    evidence: "crates/cats-ai-gateway/src/error.rs:25"
+    since: "2026-10-25"
+    note: "§1.3 信封; MVP 自定义码 (接口设计书未单列)"
+  - code: RATE_LIMITED
+    service: cats-ai-gateway
+    reason: 对外
+    evidence: "crates/cats-ai-gateway/src/error.rs:28"
+    since: "2026-10-25"
+    note: "§1.3 信封; 与 common 的小写 rate_limited 是两个码值"
+  - code: UPSTREAM_ERROR
+    service: cats-ai-gateway
+    reason: 对外
+    evidence: "crates/cats-ai-gateway/src/error.rs:31"
+    since: "2026-10-25"
+    note: "§1.3 信封; 与 common 的小写 upstream_error 是两个码值"
+  - code: COMPLIANCE_BLOCKED
+    service: cats-ai-gateway
+    reason: 对外
+    evidence: "crates/cats-ai-gateway/src/error.rs:34"
+    since: "2026-10-25"
+    note: "§1.3 信封; 与 common 的小写 compliance_blocked 是两个码值"
+  - code: INTERNAL_ERROR
+    service: cats-ai-gateway
+    reason: 对外
+    evidence: "crates/cats-ai-gateway/src/error.rs:37"
+    since: "2026-10-25"
+    note: "§1.3 信封; 与 common 的小写 internal_error 是两个码值"
+
+  # ---------------------------------------------------------------------
+  # mock —— 只在 cats-mock 的预制响应里出现, 不由真服务发出
+  # ---------------------------------------------------------------------
+  - code: bad_request
+    service: cats-mock
+    reason: mock
+    evidence: "crates/cats-mock/src/http/response.rs:70"
+    since: "2026-10-25"
+    note: "MockError::code() 的 HTTP 状态短语, 非业务错误码"
+  - code: not_found
+    service: cats-mock,common,translation-core
+    reason: mock
+    evidence: "crates/cats-mock/src/http/response.rs:73"
+    since: "2026-10-25"
+    note: "mock 侧是 HTTP 状态短语; common 的 ErrorCode::NotFound 同名, translation-core 只映射成 gRPC NOT_FOUND"
+  - code: service_unavailable
+    service: cats-mock
+    reason: mock
+    evidence: "crates/cats-mock/src/http/response.rs:76"
+    since: "2026-10-25"
+    note: "MockError::code() 的 HTTP 状态短语, 非业务错误码"
+
+  # ---------------------------------------------------------------------
+  # 待拍板 —— 对外性未判定, 需要一次真实请求确认
+  # ---------------------------------------------------------------------
+  - code: qa_blocked
+    service: common,translation-core
+    reason: 待拍板
+    evidence: "crates/common/src/error.rs:80"
+    since: "2026-10-25"
+    note: "common 定义 (422); translation-core/src/service.rs:155 只映射成 gRPC FAILED_PRECONDITION。是否真的以错误码形式出现在客户端响应里, 需要一次真实请求确认 (T-11 遗留项)"
+  - code: compliance_blocked
+    service: common,translation-core
+    reason: 待拍板
+    evidence: "crates/common/src/error.rs:82"
+    since: "2026-10-25"
+    note: "common 定义 (409); translation-core/src/service.rs:154 + ai_gateway.rs:53 只映射成 gRPC FAILED_PRECONDITION。是否真的以错误码形式出现在客户端响应里, 需要一次真实请求确认 (T-11 遗留项)"
+  - code: forbidden
+    service: common,translation-core
+    reason: 待拍板
+    evidence: "crates/common/src/error.rs:58"
+    since: "2026-10-25"
+    note: "common 定义 (403); translation-core/src/service.rs:152 只映射成 gRPC PERMISSION_DENIED, 码字符串只出现在 gRPC message 文本里。需真实请求确认"
+  - code: unauthorized
+    service: common,cats-rbac,translation-core
+    reason: 待拍板
+    evidence: "crates/common/src/error.rs:44"
+    since: "2026-10-25"
+    note: "common 定义 (401); cats-rbac 构造后被 7 个服务丢弃 (Err(_) => AuthContext::default()), REST 侧实际回 missing_authorization; translation-core 只映射成 gRPC UNAUTHENTICATED。需真实请求确认"
+  - code: upstream_error
+    service: common,translation-core
+    reason: 待拍板
+    evidence: "crates/common/src/error.rs:76"
+    since: "2026-10-25"
+    note: "common 定义 (502); translation-core/src/service.rs:157 只映射成 gRPC UNAVAILABLE。需真实请求确认"
+  - code: upstream_timeout
+    service: common,translation-core
+    reason: 待拍板
+    evidence: "crates/common/src/error.rs:78"
+    since: "2026-10-25"
+    note: "common 定义 (504); translation-core/src/service.rs:158 只映射成 gRPC DEADLINE_EXCEEDED。需真实请求确认"
+
+  # ---------------------------------------------------------------------
+  # 定义在 common 但未被 handler 使用 —— 共享枚举里有, 全仓没人构造它
+  # ---------------------------------------------------------------------
+  - code: auth_invalid_credentials
+    service: common
+    reason: 定义在 common 但未被 handler 使用
+    evidence: "crates/common/src/error.rs:86"
+    since: "2026-10-25"
+    note: "共享枚举里定义 (401), 除 as_str 映射外全仓零构造"
+  - code: auth_token_expired
+    service: common
+    reason: 定义在 common 但未被 handler 使用
+    evidence: "crates/common/src/error.rs:88"
+    since: "2026-10-25"
+    note: "共享枚举里定义 (401), 除 as_str 映射外全仓零构造"
+  - code: auth_token_revoked
+    service: common
+    reason: 定义在 common 但未被 handler 使用
+    evidence: "crates/common/src/error.rs:90"
+    since: "2026-10-25"
+    note: "共享枚举里定义 (401), 除 as_str 映射外全仓零构造"
+  - code: auth_token_invalid
+    service: common
+    reason: 定义在 common 但未被 handler 使用
+    evidence: "crates/common/src/error.rs:92"
+    since: "2026-10-25"
+    note: "共享枚举里定义 (401), 除 as_str 映射外全仓零构造"
+  - code: invalid_email
+    service: common
+    reason: 定义在 common 但未被 handler 使用
+    evidence: "crates/common/src/error.rs:98"
+    since: "2026-10-25"
+    note: "共享枚举里定义 (400), 除 as_str 映射外全仓零构造"
+  - code: weak_password
+    service: common
+    reason: 定义在 common 但未被 handler 使用
+    evidence: "crates/common/src/error.rs:100"
+    since: "2026-10-25"
+    note: "共享枚举里定义 (400), 除 as_str 映射外全仓零构造"

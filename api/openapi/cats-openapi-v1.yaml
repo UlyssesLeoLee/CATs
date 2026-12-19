@@ -87,5 +87,9 @@ paths:
                   type: string
                   enum: [TEXT, AUDIO, VIDEO, PDF, OFFICE, GAME]
       responses:
-        '202':
-          description: Task Accepted
+        # 2026-10-25 订正：原为 '202' + "Task Accepted"。
+        # POST /v1/tasks 同步创建 task 资源并立即返回 task_id + status，
+        # 语义是"已创建"而不是"已受理" —— per RFC 9110 §15.3.3 应为 201 Created。
+        # 与 api/openapi/cats-openapi-v1.0.1.yaml 的 /tasks 保持一致。
+        '201':
+          description: Task Created

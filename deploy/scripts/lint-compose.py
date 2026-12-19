@@ -739,15 +739,11 @@ HEALTHZ_SKIP = {
     # 一个闭包而不是具名函数 —— 被它 mock 的正是"服务自己"，测试替身不该长得
     # 比被替身复杂。
     "cats-mock": "集成测试的 mock server，不是部署单元；healthz 只有 status",
-    # m1-s0-smoke 是烟雾测试工具二进制（规则 8 的 NOT_A_SERVICE 里也列了它，
-    # 同一份"有意识的例外"记两处）。它的 `#[get("/healthz")]` 只用来确认
-    # actix 起来了，不是服务探针。
-    "m1-s0-smoke": "烟雾测试二进制，不是服务；#[get(\"/healthz\")] 只证明 actix 起得来",
 }
 
 # 扫描器有效性断言。2026-10-07 实证: crates/*/src/ 下受本规则检查的
 # `/healthz` 注册共 **18 处**，跨 18 个 crate（每个 service crate 恰好一处）；
-# 加上 2 个被跳过的非服务 crate（cats-mock / m1-s0-smoke）共 20 处。
+# 加上 1 个被跳过的非服务 crate（cats-mock）共 19 处。
 #
 # 阈值取 16 = 18 往下留 2 处余量给合法删除（某个 service 整体下线）。
 # 掉到 16 以下几乎不可能是"服务真的少了"，更可能是 route 正则或 crates/ 路径
@@ -765,7 +761,9 @@ _HEALTHZ_ROUTE_ANY_RE = re.compile(r'\.route\(\s*"/healthz"')
 _HEALTHZ_ROUTE_FN_RE = re.compile(
     r'\.route\(\s*"/healthz"\s*,\s*web::get\(\s*\)\s*\.\s*to\(\s*'
     r'(?P<h>[A-Za-z_][A-Za-z0-9_]*(?:::[A-Za-z_][A-Za-z0-9_]*)*)\s*\)')
-# 属性宏形式（m1-s0-smoke）: `#[get("/healthz")]`
+# 属性宏形式: `#[get("/healthz")]`
+# （m1-s0-smoke 曾用此形态，但其 /healthz 装配只存在于 #[cfg(test)] 内、生产侧不存在，
+#   已在 T-19 移除；正则保留 —— 扫描能力不应因为当前无人使用而丢失。）
 _HEALTHZ_ATTR_RE = re.compile(r'#\s*\[\s*get\(\s*"/healthz"\s*\)\s*\]')
 # 函数**定义**: 必须在语句开头，不能是 `handlers::healthz` / `self.healthz`
 # 这种调用点或路径末段（`(?:^|(?<=[{};]))` + re.M 排除 `::` / `.` 前缀）。

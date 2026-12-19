@@ -71,76 +71,95 @@
   function sourceProjectLabel(e: LocalGlossaryEntry): string {
     return e.project_id ? `项目 ${e.project_id}` : "全局";
   }
+
+  /**
+   * 作用域 → 徽标状态类（主题层 .toon-badge 的修饰类）。
+   * 徽标只返回**类名**，颜色一律由 .toon-badge--primary / --qa 决定，
+   * 组件内不出现任何字面色值。
+   */
+  function scopeClass(e: LocalGlossaryEntry): string {
+    return e.project_id ? "toon-badge--qa" : "toon-badge--primary";
+  }
 </script>
 
-<section class="glossary">
-  <header class="bar">
-    <h1>术语库</h1>
+<section class="toon-page">
+  <header class="toon-bar">
+    <h1 class="toon-title">术语库</h1>
     <div class="nav-links">
-      <a href="#/translate">翻译</a>
-      <a href="#/tasks">任务</a>
-      <a href="#/tm">TM</a>
-      <a href="#/projects">项目</a>
+      <a class="toon-a" href="#/translate">翻译</a>
+      <a class="toon-a" href="#/tasks">任务</a>
+      <a class="toon-a" href="#/tm">TM</a>
+      <a class="toon-a" href="#/projects">项目</a>
     </div>
   </header>
 
-  <p class="notice">
+  <p class="toon-notice notice">
     ⓘ 当前实现: 术语条目写入 <strong>{BACKEND_NOT_READY}</strong>。
     后端 BFF / translation-core 升级暴露 glossary browse 后,
-    自动批量同步 (per 切片 D §honest scope).
+    自动批量同步 (per 切片 D §honest scope)。
   </p>
 
   <div class="grid">
     <!-- 左: 新增表单 -->
-    <form class="add-form" onsubmit={submitAdd}>
-      <h2>新增术语</h2>
-      <label>
+    <form class="toon-panel add-form" onsubmit={submitAdd}>
+      <h2 class="toon-heading">新增术语</h2>
+      <label class="toon-label">
         <span>源术语 <em>*</em></span>
-        <input bind:value={sourceTerm} required disabled={busy} />
+        <input class="toon-input" bind:value={sourceTerm} required disabled={busy} />
       </label>
-      <label>
+      <label class="toon-label">
         <span>目标术语 <em>*</em></span>
-        <input bind:value={targetTerm} required disabled={busy} />
+        <input class="toon-input" bind:value={targetTerm} required disabled={busy} />
       </label>
-      <label>
+      <label class="toon-label">
         <span>领域 (可选)</span>
         <input
+          class="toon-input"
           bind:value={domain}
           placeholder="产品名 / 品牌 / 法律 / ..."
           disabled={busy}
         />
       </label>
-      <label>
+      <label class="toon-label">
         <span>备注 (可选)</span>
-        <textarea bind:value={notes} rows="2" disabled={busy}></textarea>
+        <textarea
+          class="toon-textarea"
+          bind:value={notes}
+          rows="2"
+          disabled={busy}
+        ></textarea>
       </label>
-      <label>
+      <label class="toon-label">
         <span>项目 ID (留空 = 全局)</span>
-        <input bind:value={projectId} disabled={busy} />
+        <input class="toon-input" bind:value={projectId} disabled={busy} />
       </label>
-      <button type="submit" disabled={busy || !sourceTerm.trim() || !targetTerm.trim()}>
+      <button
+        class="toon-btn toon-btn--primary"
+        type="submit"
+        disabled={busy || !sourceTerm.trim() || !targetTerm.trim()}
+      >
         {busy ? "保存中…" : "保存"}
       </button>
     </form>
 
     <!-- 右: 列表 -->
-    <div class="list">
+    <div class="toon-panel">
       <div class="list-header">
-        <h2>已有术语 ({entries.length})</h2>
-        <button onclick={refresh} disabled={busy}>刷新</button>
+        <h2 class="toon-heading">已有术语 ({entries.length})</h2>
+        <button class="toon-btn toon-btn--sm" onclick={refresh} disabled={busy}>刷新</button>
       </div>
 
       {#if errorMsg}
-        <p class="error">{errorMsg}</p>
+        <p class="toon-error">{errorMsg}</p>
       {/if}
       {#if infoMsg}
-        <p class="info">{infoMsg}</p>
+        <p class="toon-notice toon-notice--good">{infoMsg}</p>
       {/if}
 
       {#if entries.length === 0}
-        <p class="placeholder">尚未录入任何术语</p>
+        <p class="toon-empty">尚未录入任何术语</p>
       {:else}
-        <table>
+        <table class="toon-table">
           <thead>
             <tr>
               <th>源</th>
@@ -155,13 +174,13 @@
               <tr>
                 <td>{e.source_term}</td>
                 <td>{e.target_term}</td>
-                <td class="muted">{e.domain ?? "—"}</td>
+                <td class="toon-meta">{e.domain ?? "—"}</td>
                 <td>
-                  <span class="scope" class:project={!!e.project_id}>
+                  <span class="toon-badge {scopeClass(e)}">
                     {sourceProjectLabel(e)}
                   </span>
                 </td>
-                <td class="muted">{e.created_at}</td>
+                <td class="toon-meta">{e.created_at}</td>
               </tr>
             {/each}
           </tbody>
@@ -172,153 +191,53 @@
 </section>
 
 <style>
-  .glossary {
-    padding: 1.5rem;
-    max-width: 1200px;
-    margin: 0 auto;
-  }
-  .bar {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 0.75rem;
-  }
-  h1 {
-    margin: 0;
-    font-size: 1.4rem;
-  }
+  /* 美漫 3 渲 2 —— 颜色一律来自 --toon-* token（规格见 UI/UX 设计书 §2.5 / §7.4）。
+     本文件不出现任何字面色值 —— 门禁 tools/check-toon-usage.mjs 强制。
+     私有样式只做布局（间距 / 网格 / 尺寸），配色与墨线全走主题层类。 */
+
   .nav-links {
     display: flex;
     gap: 1rem;
     font-size: 0.85rem;
   }
-  .nav-links a {
-    color: #0f172a;
-    text-decoration: none;
-    padding: 0.25rem 0.5rem;
-    border-radius: 3px;
-  }
-  .nav-links a:hover {
-    background: #e2e8f0;
-  }
+
   .notice {
-    background: #fef3c7;
-    border: 1px solid #fde68a;
-    padding: 0.75rem 1rem;
-    border-radius: 4px;
-    font-size: 0.85rem;
-    color: #78350f;
-    margin: 0 0 1rem 0;
+    margin: 0 0 1rem;
   }
+
   .grid {
     display: grid;
     grid-template-columns: 1fr 1.6fr;
     gap: 1.5rem;
+    align-items: start;
   }
+
   .add-form {
-    background: #fff;
-    padding: 1rem;
-    border: 1px solid #e2e8f0;
-    border-radius: 4px;
     display: flex;
     flex-direction: column;
     gap: 0.75rem;
   }
-  h2 {
-    font-size: 1rem;
-    margin: 0 0 0.5rem 0;
+
+  .add-form .toon-heading {
+    margin: 0;
   }
-  label {
-    display: flex;
-    flex-direction: column;
-    font-size: 0.8rem;
-    color: #475569;
-    gap: 0.3rem;
-  }
-  label em {
-    color: #b91c1c;
-    font-style: normal;
-  }
-  input,
-  textarea {
-    padding: 0.5rem;
-    border: 1px solid #cbd5e1;
-    border-radius: 4px;
-    font: inherit;
-    font-size: 0.85rem;
-  }
-  button {
-    padding: 0.5rem 1rem;
-    background: #0f172a;
-    color: #fff;
-    border: 0;
-    border-radius: 4px;
-    font-size: 0.85rem;
-    cursor: pointer;
-  }
-  button:disabled {
-    opacity: 0.6;
-    cursor: not-allowed;
-  }
-  .list {
-    background: #fff;
-    padding: 1rem;
-    border: 1px solid #e2e8f0;
-    border-radius: 4px;
-  }
+
   .list-header {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    margin-bottom: 0.5rem;
+    margin-bottom: 0.6rem;
   }
-  .placeholder {
-    color: #94a3b8;
-    font-size: 0.85rem;
+
+  .list-header .toon-heading {
+    margin: 0;
   }
-  .error {
-    color: #b91c1c;
-    font-size: 0.85rem;
-    background: #fee2e2;
-    padding: 0.5rem;
-    border-radius: 4px;
-  }
-  .info {
-    color: #166534;
-    font-size: 0.85rem;
-    background: #dcfce7;
-    padding: 0.5rem;
-    border-radius: 4px;
-  }
-  table {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: 0.85rem;
-  }
-  th,
-  td {
-    text-align: left;
-    padding: 0.4rem 0.6rem;
-    border-bottom: 1px solid #e2e8f0;
-  }
-  th {
-    background: #f8fafc;
-    font-weight: 600;
-    color: #334155;
-  }
-  .muted {
-    color: #94a3b8;
-    font-size: 0.78rem;
-  }
-  .scope {
-    padding: 0.1rem 0.4rem;
-    border-radius: 3px;
-    font-size: 0.75rem;
-    background: #e0e7ff;
-    color: #3730a3;
-  }
-  .scope.project {
-    background: #fef3c7;
-    color: #78350f;
+
+  /* 必填星号 = 阻塞语义标记。
+     用 --toon-danger-text（压暗变体，落在 surface 上 5.8:1）——
+     原始 --toon-danger 作文字只有 4.37:1，达不到正文线（§2.5.2.1 对比度纪律）。 */
+  label em {
+    color: var(--toon-danger-text);
+    font-style: normal;
   }
 </style>

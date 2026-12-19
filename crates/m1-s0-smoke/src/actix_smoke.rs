@@ -1,43 +1,25 @@
 //! actix-web 4.x 兼容性冒烟
 //!
-//! 验证目标: 4.x 在 Rust 1.98.0 下编译 + /healthz 端点可启动可响应
+//! 验证目标: 4.x 在 Rust 1.98.0 下编译 + 核心类型可见
 //!
-//! 已清理: `start_mock_server()` — 全仓零调用 (本 crate 无 bin 目标, 无外部依赖方);
-//! 真实 socket 冒烟由 cats_mock::http::server::MockServer::start 承担
+//! 本 crate 不注册任何 HTTP 路由（无生产装配点），因此没有 `/healthz` 端点。
 
-use actix_web::{get, web, HttpResponse};
-use serde::Serialize;
+use actix_web::{web, HttpResponse};
 
-#[derive(Serialize)]
-struct HealthResp {
-    status: &'static str,
-    service: &'static str,
-    rust_version: &'static str,
-}
-
-#[get("/healthz")]
-async fn healthz() -> HttpResponse {
-    HttpResponse::Ok().json(HealthResp {
-        status: "ok",
-        service: "cats-m1-s0-smoke-actix",
-        rust_version: env!("CARGO_PKG_RUST_VERSION"),
-    })
-}
-
-pub fn config(cfg: &mut web::ServiceConfig) {
-    cfg.service(healthz);
+/// 编译期类型 probe: 验证 actix_web::web::ServiceConfig / HttpResponse 类型可见
+pub fn actix_types_compile() -> &'static str {
+    // 只引用类型, 不注册路由
+    let _: Option<web::ServiceConfig> = None;
+    let _: Option<HttpResponse> = None;
+    "actix-types-ok"
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use actix_web::{test as actix_test, App};
 
-    #[actix_web::test]
-    async fn healthz_returns_ok_json() {
-        let app = actix_test::init_service(App::new().configure(config)).await;
-        let req = actix_test::TestRequest::get().uri("/healthz").to_request();
-        let resp = actix_test::call_service(&app, req).await;
-        assert!(resp.status().is_success());
+    #[test]
+    fn actix_types_probe_returns_marker() {
+        assert_eq!(actix_types_compile(), "actix-types-ok");
     }
 }

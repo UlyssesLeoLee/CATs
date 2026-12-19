@@ -5,6 +5,7 @@
 use crate::models::{AuditLogRow, KafkaAuditEvent};
 use cats_common::{CatsError, ErrorCode};
 use sqlx::PgPool;
+use std::time::Duration;
 use uuid::Uuid;
 
 /// 建池 (DATABASE_URL 由调用方保证已设)
@@ -13,9 +14,16 @@ pub async fn build_pool() -> Result<PgPool, CatsError> {
         .map_err(|_| CatsError::business(ErrorCode::InternalError, "DATABASE_URL not set"))?;
     sqlx::postgres::PgPoolOptions::new()
         .max_connections(10)
-        .connect(&url)
-        .await
-        .map_err(|e| CatsError::business(ErrorCode::InternalError, format!("connect fail: {e}")))
+        .acquire_timeout(Duration::from_secs(10))
+        .idle_timeout(Duration::from_secs(600))
+        .max_lifetime(Duration::from_secs(1800))
+        .connect_lazy(&url)
+        .map_err(|e| {
+            CatsError::business(
+                ErrorCode::InternalError,
+                format!("connect_lazy failed: {e}"),
+            )
+        })
 }
 
 /// 插入一条 audit log (从 Kafka event 落档)

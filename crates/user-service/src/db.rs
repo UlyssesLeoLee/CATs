@@ -19,7 +19,9 @@ pub async fn build_pool() -> Result<PgPool> {
         env::var("DATABASE_URL").context("DATABASE_URL env var not set (per §5.2 注入规范)")?;
     let pool = PgPoolOptions::new()
         .max_connections(20)
-        .acquire_timeout(Duration::from_secs(3))
+        .acquire_timeout(Duration::from_secs(10))
+        .idle_timeout(Duration::from_secs(600))
+        .max_lifetime(Duration::from_secs(1800))
         .connect_lazy(&url)
         .context("PgPool lazy build failed")?;
     Ok(pool)

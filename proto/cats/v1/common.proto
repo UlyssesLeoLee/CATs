@@ -8,7 +8,7 @@ option java_package = "com.cats.proto.v1";
 
 // =========================================================
 // v1.0.1 新增 (per 接口设计书 v2.0+2 §3.5 + 决议 10 错误码引用闭环前置同步)
-// commit baseline: 错误码表 v1.0 (commit 2146f53) §3 28 条 + Rust impl
+// commit baseline: 错误码表 v1.0 (commit 2146f53) §3 28 行 / 27 条唯一 + Rust impl
 //                   crates/auth-service/src/models.rs:42
 // 引用: doc/05-其他/管理/CATs_错误码表_v1.0.md §2.1 + §3
 //       api/openapi/cats-openapi-v1.0.1.yaml
@@ -18,7 +18,7 @@ option java_package = "com.cats.proto.v1";
 // 统一错误响应 (per 错误码表 §2.1 + Rust impl, 3 字段)
 // 跟 §1.3 高层嵌套信封 (4 字段) 不同, 真实落地以本 message 为准
 message ErrorBody {
-  // 业务错误码枚举 (per 错误码表 §3, 28 条 snake_case, machine-readable)
+  // 业务错误码枚举 (per 错误码表 §3, 27 条唯一 snake_case, machine-readable)
   ErrorCode error = 1;
   // 人类可读错误描述 (i18n 前缀, 默认 en-US, per 错误码表 §2.1)
   string message = 2;
@@ -26,8 +26,8 @@ message ErrorBody {
   optional string detail = 3;
 }
 
-// 业务错误码枚举 (per 错误码表 v1.0 §3, 28 条 snake_case)
-// 0 留作 UNSPECIFIED (proto3 默认), 1-28 对应错误码表 §3.2-§3.7
+// 业务错误码枚举 (per 错误码表 v1.0 §3, 27 条唯一 snake_case)
+// 0 留作 UNSPECIFIED (proto3 默认), 1-51 稀疏编号对应错误码表 §3.2-§3.7 的 27 条唯一错误码
 enum ErrorCode {
   ERROR_CODE_UNSPECIFIED = 0;
 
