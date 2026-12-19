@@ -145,9 +145,13 @@ async fn e2e_post_test_ingest_then_list_roundtrip() {
         .iter()
         .find(|it| it["id"].as_i64() == Some(audit_log_id))
         .expect("列表必须包含刚 ingest 的那条");
-    assert_eq!(row["action"], json!("e2e.t28.roundtrip"));
-    assert_eq!(row["resource_type"], json!("task"));
-    assert_eq!(row["resource_id"], json!(resource_id));
+    // POST /v1/audit-logs/test 是固定形状的测试入口：action 恒为 "test.event"
+    // （handlers.rs test_ingest），不随请求体变化。
+    assert_eq!(row["action"], json!("test.event"));
+    // resource_type / resource_id 同为固定值（test_ingest 不取请求体对应字段）
+    assert_eq!(row["resource_type"], json!("test"));
+    assert_eq!(row["resource_id"], json!("test-0"));
+    // after_state = 整个请求体（body.into_inner()），marker 在其中
     assert_eq!(row["after_state"]["marker"], json!("t28"));
     assert_eq!(row["org_id"], json!(org_id.to_string()));
 
@@ -200,8 +204,8 @@ async fn e2e_get_audit_logs_seeded_desc_order_and_pagination() {
     assert_eq!(items[0]["after_state"]["seeded_by"], json!("t28-e2e"));
     assert_eq!(
         items[0]["ip"],
-        json!("127.0.0.1"),
-        "INET 列经 ip::text 读回"
+        json!("127.0.0.1/32"),
+        "INET 列经 ip::text 读回；PG 对主机地址渲染为 /32"
     );
 
     // 分页：limit=1&offset=1 → 只剩较旧那条，total 仍是全量 2
