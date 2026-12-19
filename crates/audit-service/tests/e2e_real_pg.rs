@@ -151,8 +151,9 @@ async fn e2e_post_test_ingest_then_list_roundtrip() {
     // resource_type / resource_id 同为固定值（test_ingest 不取请求体对应字段）
     assert_eq!(row["resource_type"], json!("test"));
     assert_eq!(row["resource_id"], json!("test-0"));
-    // after_state = 整个请求体（body.into_inner()），marker 在其中
-    assert_eq!(row["after_state"]["marker"], json!("t28"));
+    // after_state = 整个请求体（body.into_inner()）——请求体里的 after_state
+    // 字段因此嵌套一层：after_state.after_state.marker
+    assert_eq!(row["after_state"]["after_state"]["marker"], json!("t28"));
     assert_eq!(row["org_id"], json!(org_id.to_string()));
 
     sqlx::query("DELETE FROM audit_logs WHERE id = $1")

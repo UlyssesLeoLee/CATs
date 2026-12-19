@@ -30,7 +30,7 @@
 #       python deploy/scripts/lint-ignored-count.py --update-baseline  # 重写基线
 
 author: "agent/mavis (T-16)"
-审批: "Mavis 代签 per DEC-008（2026-12-20，Sprint4 T-27/T-28：audit +2 / task +5 / user-service 行号同步；Ulysses 可推翻，推翻即修订历史 +1 行）"
+审批: "Mavis 代签 per DEC-008（2026-12-20，Sprint4 T-27/T-28：audit +2 / task +5 / t27_routes 行号同步；Ulysses 可推翻，推翻即修订历史 +1 行）"
 修订人: "agent/mavis (T-16)"
 version: 1
 scope: "crates/*/tests/**/*.rs, crates/*/src/**/*.rs"
@@ -44,8 +44,8 @@ crates:
         reason: "e2e-needs-real-pg: requires DATABASE_URL + JWT_SECRET (real PG); run with -- --ignored"
         attr_reason: "e2e-needs-real-pg: requires DATABASE_URL + JWT_SECRET (real PG); run with -- --ignored"
       - file: "crates/audit-service/tests/e2e_real_pg.rs"
-        line: 165
-        reason: "e2e-needs-real-pg: requires DATABASE_URL + JWT_SECRET (real PG); run with -- --ignored"
+        line: 170
+        reason: "Sprint4 T-28: GET /v1/audit-logs 种子 DESC+分页请求级 e2e（行号 169→170 挪位同步）; run with -- --ignored"
         attr_reason: "e2e-needs-real-pg: requires DATABASE_URL + JWT_SECRET (real PG); run with -- --ignored"
       - file: "crates/audit-service/tests/readyz.rs"
         line: 137
