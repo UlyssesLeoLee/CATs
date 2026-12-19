@@ -348,7 +348,7 @@ async fn it_compose_data_db_http_full_path() {
     // 2) DB fixture: 用同一 user 的 id 写入
     let db = in_memory();
     db.apply_schema(SchemaSet::all_common()).await.unwrap();
-    db.apply_seed(cats_mock::db::users_from(&[user.clone()]))
+    db.apply_seed(cats_mock::db::users_from(std::slice::from_ref(&user)))
         .await
         .unwrap();
     assert_eq!(db.row_count("users_credential"), 1);

@@ -32,12 +32,12 @@ use cats_mock::data::{
 };
 use cats_mock::db::{
     audit_events_default, audit_log_schema, in_memory, projects_default, projects_schema,
-    tasks_default, tasks_schema, users_default, users_schema, DbFixture, InMemoryDbFixture,
+    tasks_default, tasks_schema, users_default, users_schema, InMemoryDbFixture,
     SchemaSet, SeedSet,
 };
 use cats_mock::http::{
     audit_routes, auth_routes, healthz_routes, project_routes, task_routes, user_routes, ErrorBody,
-    MockError, MockServer, MockServerConfig, ResponseBuilder,
+    MockError, MockServerConfig, ResponseBuilder,
 };
 use cats_mock::infra::{MockKafka, MockRedis};
 use cats_mock::{name, version, NAME, VERSION};
@@ -367,33 +367,24 @@ fn ut_http_mock_server_config_default_is_empty() {
 fn ut_http_route_registrars_compile() {
     // 6 个 routes 注册函数必须在编译期可调用 (仅取函数指针, 不真正调用)
     // 注: actix_web::web::ServiceConfig 没有公开 default(), 这里改用函数指针取址
-    let _fns: (
-        fn(&mut actix_web::web::ServiceConfig),
-        fn(&mut actix_web::web::ServiceConfig),
-        fn(&mut actix_web::web::ServiceConfig),
-        fn(&mut actix_web::web::ServiceConfig),
-        fn(&mut actix_web::web::ServiceConfig),
-        fn(&mut actix_web::web::ServiceConfig),
-    ) = (
+    let _fns: [fn(&mut actix_web::web::ServiceConfig); 6] = [
         auth_routes,
         user_routes,
         project_routes,
         task_routes,
         audit_routes,
         healthz_routes,
-    );
+    ];
 }
 
 // =====================================================================
 // §6 smoke 模块 (宏)
 // =====================================================================
 
-#[test]
-fn ut_smoke_macro_re_exported_at_crate_root() {
-    // `name_matches_crate` 是 #[macro_export], 在 crate 根可访问
-    // 宏展开会生成 2 个 #[test]: version_is_semver_like + name_matches_crate
-    cats_mock::name_matches_crate!(env!("CARGO_PKG_NAME"));
-}
+// 宏必须在 mod 顶层调用 (per smoke.rs 用法注记): 生成的 2 个 #[test]
+// (version_is_semver_like / name_matches_crate) 不能嵌套在 fn 体内。
+// `name_matches_crate` 是 #[macro_export], 在 crate 根可访问。
+cats_mock::name_matches_crate!(env!("CARGO_PKG_NAME"));
 
 // =====================================================================
 // §7 cats-mock 顶层公共常量

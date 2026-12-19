@@ -194,16 +194,16 @@ async fn st_business_flow_create_user_then_project_then_task() {
     // 3) DB: 全链路 apply
     let db = in_memory();
     db.apply_schema(SchemaSet::all_common()).await.unwrap();
-    db.apply_seed(cats_mock::db::users_from(&[owner.clone()]))
+    db.apply_seed(cats_mock::db::users_from(std::slice::from_ref(&owner)))
         .await
         .unwrap();
-    db.apply_seed(cats_mock::db::projects_from(&[project.clone()]))
+    db.apply_seed(cats_mock::db::projects_from(std::slice::from_ref(&project)))
         .await
         .unwrap();
-    db.apply_seed(cats_mock::db::tasks_from(&[task.clone()]))
+    db.apply_seed(cats_mock::db::tasks_from(std::slice::from_ref(&task)))
         .await
         .unwrap();
-    db.apply_seed(cats_mock::db::audit_events_from(&[audit.clone()]))
+    db.apply_seed(cats_mock::db::audit_events_from(std::slice::from_ref(&audit)))
         .await
         .unwrap();
 
@@ -439,12 +439,10 @@ fn st_regression_response_body_json_contract() {
 // ST-8: workspace 兼容性回归 (确认 cats-mock 能被 16 service 用作 dev-dep)
 // =====================================================================
 
-#[test]
-fn st_regression_macro_export_at_crate_root() {
-    // 16 service 的 tests/smoke.rs 都 `use cats_mock::name_matches_crate`
-    // 验证此 re-export 可用
-    cats_mock::name_matches_crate!(env!("CARGO_PKG_NAME"));
-}
+// 宏必须在 mod 顶层调用 (per smoke.rs 用法注记): 生成的 2 个 #[test]
+// (version_is_semver_like / name_matches_crate) 不能嵌套在 fn 体内。
+// 16 service 的 tests/smoke.rs 都 `use cats_mock::name_matches_crate`
+cats_mock::name_matches_crate!(env!("CARGO_PKG_NAME"));
 
 #[test]
 fn st_regression_version_starts_with_0_1() {
