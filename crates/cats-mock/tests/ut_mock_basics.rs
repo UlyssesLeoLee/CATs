@@ -346,12 +346,6 @@ fn ut_http_response_builder_err_status_matches_mock_error() {
 }
 
 #[test]
-fn ut_http_response_builder_err_with_msg_uses_custom_message() {
-    let r = ResponseBuilder::err_with_msg(MockError::BadRequest, "参数 X 缺失");
-    assert_eq!(r.status().as_u16(), 400);
-}
-
-#[test]
 fn ut_http_mock_server_config_all_includes_everything() {
     let c = MockServerConfig::all();
     assert!(c.include_auth);

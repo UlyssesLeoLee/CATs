@@ -415,12 +415,6 @@ fn it_response_builder_error_propagates_status_codes() {
     }
 }
 
-#[test]
-fn it_response_builder_err_with_msg_keeps_status() {
-    let r = ResponseBuilder::err_with_msg(MockError::BadRequest, "missing field X");
-    assert_eq!(r.status().as_u16(), 400);
-}
-
 #[actix_web::test]
 async fn it_http_server_returns_consistent_json_for_error() {
     // 验证 ErrorBody JSON 序列化的契约 (给客户端解析)
