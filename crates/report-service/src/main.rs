@@ -8,6 +8,7 @@
 
 use actix_web::{web, App, HttpServer};
 use std::env;
+use std::time::Duration;
 use tracing::{error, info};
 
 /// 业务配置 (从 env 读取)
@@ -35,6 +36,9 @@ async fn main() -> std::io::Result<()> {
     let pool = match env::var("DATABASE_URL").ok() {
         Some(url) => match sqlx::postgres::PgPoolOptions::new()
             .max_connections(10)
+            .acquire_timeout(Duration::from_secs(10))
+            .idle_timeout(Duration::from_secs(600))
+            .max_lifetime(Duration::from_secs(1800))
             .connect_lazy(&url)
         {
             Ok(p) => p,
@@ -43,6 +47,9 @@ async fn main() -> std::io::Result<()> {
                 // 仍用 lazy connect 给一个空 pool, 保证启动不挂
                 sqlx::postgres::PgPoolOptions::new()
                     .max_connections(1)
+                    .acquire_timeout(Duration::from_secs(10))
+                    .idle_timeout(Duration::from_secs(600))
+                    .max_lifetime(Duration::from_secs(1800))
                     .connect_lazy("postgres://invalid/invalid")
                     .expect("fallback lazy pool build")
             }
@@ -51,6 +58,9 @@ async fn main() -> std::io::Result<()> {
             error!("DATABASE_URL not set; endpoints will return 500");
             sqlx::postgres::PgPoolOptions::new()
                 .max_connections(1)
+                .acquire_timeout(Duration::from_secs(10))
+                .idle_timeout(Duration::from_secs(600))
+                .max_lifetime(Duration::from_secs(1800))
                 .connect_lazy("postgres://invalid/invalid")
                 .expect("fallback lazy pool build")
         }

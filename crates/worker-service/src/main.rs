@@ -37,7 +37,9 @@ async fn main() -> std::io::Result<()> {
     };
     let pool = match PgPoolOptions::new()
         .max_connections(20)
-        .acquire_timeout(Duration::from_secs(3))
+        .acquire_timeout(Duration::from_secs(10))
+        .idle_timeout(Duration::from_secs(600))
+        .max_lifetime(Duration::from_secs(1800))
         .connect_lazy(&url)
     {
         Ok(p) => p,
