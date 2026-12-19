@@ -27,20 +27,20 @@
 //! ```
 
 use cats_mock::data::{
-    AuditEventFactory, Factory, ProjectFactory, ProjectStatus, TaskFactory, TaskStatus,
-    UserFactory, invalid_emails, now_utc, pick_random, random_past_within_days,
+    invalid_emails, now_utc, pick_random, random_past_within_days, AuditEventFactory, Factory,
+    ProjectFactory, ProjectStatus, TaskFactory, TaskStatus, UserFactory,
 };
 use cats_mock::db::{
-    DbFixture, InMemoryDbFixture, SchemaSet, SeedSet, audit_log_schema, audit_events_default,
-    in_memory, projects_default, projects_schema, tasks_default, tasks_schema,
-    users_default, users_schema,
+    audit_events_default, audit_log_schema, in_memory, projects_default, projects_schema,
+    tasks_default, tasks_schema, users_default, users_schema, DbFixture, InMemoryDbFixture,
+    SchemaSet, SeedSet,
 };
 use cats_mock::http::{
-    ErrorBody, MockError, MockServer, MockServerConfig, ResponseBuilder, audit_routes,
-    auth_routes, healthz_routes, project_routes, task_routes, user_routes,
+    audit_routes, auth_routes, healthz_routes, project_routes, task_routes, user_routes, ErrorBody,
+    MockError, MockServer, MockServerConfig, ResponseBuilder,
 };
 use cats_mock::infra::{MockKafka, MockRedis};
-use cats_mock::{NAME, VERSION, name, version};
+use cats_mock::{name, version, NAME, VERSION};
 
 // =====================================================================
 // §1 lib.rs 元信息
@@ -79,7 +79,10 @@ fn ut_data_project_factory_build_returns_project() {
 #[test]
 fn ut_data_task_factory_build_returns_task() {
     let t = TaskFactory::new().build();
-    assert!(TaskStatus::all().contains(&t.status), "status 应在 TaskStatus::all() 内");
+    assert!(
+        TaskStatus::all().contains(&t.status),
+        "status 应在 TaskStatus::all() 内"
+    );
 }
 
 #[test]
@@ -151,25 +154,37 @@ fn ut_data_invalid_emails_are_in_invalid_class() {
 #[test]
 fn ut_db_users_schema_has_create_table() {
     let s = users_schema();
-    assert!(s.statements.iter().any(|x| x.contains("CREATE TABLE") && x.contains("users_credential")));
+    assert!(s
+        .statements
+        .iter()
+        .any(|x| x.contains("CREATE TABLE") && x.contains("users_credential")));
 }
 
 #[test]
 fn ut_db_projects_schema_has_create_table() {
     let s = projects_schema();
-    assert!(s.statements.iter().any(|x| x.contains("CREATE TABLE") && x.contains("project")));
+    assert!(s
+        .statements
+        .iter()
+        .any(|x| x.contains("CREATE TABLE") && x.contains("project")));
 }
 
 #[test]
 fn ut_db_tasks_schema_has_create_table() {
     let s = tasks_schema();
-    assert!(s.statements.iter().any(|x| x.contains("CREATE TABLE") && x.contains("task")));
+    assert!(s
+        .statements
+        .iter()
+        .any(|x| x.contains("CREATE TABLE") && x.contains("task")));
 }
 
 #[test]
 fn ut_db_audit_log_schema_has_create_table() {
     let s = audit_log_schema();
-    assert!(s.statements.iter().any(|x| x.contains("CREATE TABLE") && x.contains("audit_log")));
+    assert!(s
+        .statements
+        .iter()
+        .any(|x| x.contains("CREATE TABLE") && x.contains("audit_log")));
 }
 
 #[test]
@@ -185,8 +200,15 @@ fn ut_db_schema_set_all_common_has_5_ddl() {
     // users (2 tables + 1 index) + projects (1 + 2 index) + tasks (1 + index) + audit_log (1)
     // 设计书 §4.2: users_credential + user_profile + project + task + audit_log = 5 表
     let s = SchemaSet::all_common();
-    let count_table = s.statements.iter().filter(|x| x.contains("CREATE TABLE")).count();
-    assert!(count_table >= 5, "all_common 必须 ≥ 5 CREATE TABLE, got {count_table}");
+    let count_table = s
+        .statements
+        .iter()
+        .filter(|x| x.contains("CREATE TABLE"))
+        .count();
+    assert!(
+        count_table >= 5,
+        "all_common 必须 ≥ 5 CREATE TABLE, got {count_table}"
+    );
 }
 
 #[test]
@@ -394,3 +416,4 @@ fn ut_published_false_in_cargo_toml() {
     // 间接验证: 仍是 0.1.x 版本
     assert!(VERSION.starts_with("0."));
 }
+

@@ -18,7 +18,12 @@ pub async fn build_pool() -> Result<PgPool, CatsError> {
         .idle_timeout(Duration::from_secs(600))
         .max_lifetime(Duration::from_secs(1800))
         .connect_lazy(&url)
-        .map_err(|e| CatsError::business(ErrorCode::InternalError, format!("connect_lazy failed: {e}")))
+        .map_err(|e| {
+            CatsError::business(
+                ErrorCode::InternalError,
+                format!("connect_lazy failed: {e}"),
+            )
+        })
 }
 
 /// 插入一条 audit log (从 Kafka event 落档)

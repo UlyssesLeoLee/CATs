@@ -21,10 +21,10 @@
 //! ```
 
 use cats_mock::data::{
-    AuditEventFactory, Factory, ProjectFactory, ProjectStatus, TaskFactory, TaskStatus,
-    UserFactory, invalid_emails,
+    invalid_emails, AuditEventFactory, Factory, ProjectFactory, ProjectStatus, TaskFactory,
+    TaskStatus, UserFactory,
 };
-use cats_mock::db::{DbFixture, SchemaSet, in_memory};
+use cats_mock::db::{in_memory, DbFixture, SchemaSet};
 use cats_mock::http::{MockServer, MockServerConfig};
 use cats_mock::infra::{MockKafka, MockRedis};
 use serde_json::Value;
@@ -77,7 +77,9 @@ fn st_http_module_exports_server_config_response() {
 // =====================================================================
 
 async fn start_full_server() -> (MockServer, String) {
-    let s = MockServer::start(MockServerConfig::all()).await.expect("start");
+    let s = MockServer::start(MockServerConfig::all())
+        .await
+        .expect("start");
     let base = s.base_url();
     (s, base)
 }
@@ -133,7 +135,11 @@ async fn st_route_user_get_ok() {
 async fn st_route_project_list_ok() {
     let (_s, base) = start_full_server().await;
     let c = reqwest::Client::new();
-    let r = c.get(format!("{base}/v1/projects")).send().await.expect("req");
+    let r = c
+        .get(format!("{base}/v1/projects"))
+        .send()
+        .await
+        .expect("req");
     assert!(r.status().as_u16() < 500);
 }
 
@@ -157,7 +163,11 @@ async fn st_route_task_create_ok() {
 async fn st_route_audit_list_ok() {
     let (_s, base) = start_full_server().await;
     let c = reqwest::Client::new();
-    let r = c.get(format!("{base}/v1/audit/events")).send().await.expect("req");
+    let r = c
+        .get(format!("{base}/v1/audit/events"))
+        .send()
+        .await
+        .expect("req");
     assert!(r.status().as_u16() < 500);
 }
 
@@ -184,10 +194,18 @@ async fn st_business_flow_create_user_then_project_then_task() {
     // 3) DB: 全链路 apply
     let db = in_memory();
     db.apply_schema(SchemaSet::all_common()).await.unwrap();
-    db.apply_seed(cats_mock::db::users_from(&[owner.clone()])).await.unwrap();
-    db.apply_seed(cats_mock::db::projects_from(&[project.clone()])).await.unwrap();
-    db.apply_seed(cats_mock::db::tasks_from(&[task.clone()])).await.unwrap();
-    db.apply_seed(cats_mock::db::audit_events_from(&[audit.clone()])).await.unwrap();
+    db.apply_seed(cats_mock::db::users_from(&[owner.clone()]))
+        .await
+        .unwrap();
+    db.apply_seed(cats_mock::db::projects_from(&[project.clone()]))
+        .await
+        .unwrap();
+    db.apply_seed(cats_mock::db::tasks_from(&[task.clone()]))
+        .await
+        .unwrap();
+    db.apply_seed(cats_mock::db::audit_events_from(&[audit.clone()]))
+        .await
+        .unwrap();
 
     assert_eq!(db.row_count("users_credential"), 1);
     assert_eq!(db.row_count("project"), 1);
@@ -298,7 +316,9 @@ async fn st_infra_kafka_and_redis_both_constructable() {
 async fn st_http_mock_server_starts_and_stops_cleanly() {
     // 启动 → 用 base_url → drop (MockServer 内部 handle 控制生命周期)
     {
-        let s = MockServer::start(MockServerConfig::all()).await.expect("start");
+        let s = MockServer::start(MockServerConfig::all())
+            .await
+            .expect("start");
         let base = s.base_url();
         assert!(!base.is_empty());
         assert!(base.starts_with("http://") || base.starts_with("https://"));
@@ -370,7 +390,10 @@ fn st_regression_error_codes_snake_case() {
         let code = e.code();
         assert!(!code.is_empty(), "code 不能为空");
         assert!(!code.contains(' '), "code 不含空格: {code}");
-        assert!(!code.chars().any(|c| c.is_uppercase()), "code 全小写: {code}");
+        assert!(
+            !code.chars().any(|c| c.is_uppercase()),
+            "code 全小写: {code}"
+        );
     }
 }
 
@@ -383,8 +406,14 @@ fn st_regression_error_status_codes_match_http_rfc() {
     assert!(MockError::Forbidden.status() >= 400 && MockError::Forbidden.status() < 500);
     assert!(MockError::NotFound.status() >= 400 && MockError::NotFound.status() < 500);
     assert!(MockError::Conflict.status() >= 400 && MockError::Conflict.status() < 500);
-    assert!(MockError::InternalServerError.status() >= 500 && MockError::InternalServerError.status() < 600);
-    assert!(MockError::ServiceUnavailable.status() >= 500 && MockError::ServiceUnavailable.status() < 600);
+    assert!(
+        MockError::InternalServerError.status() >= 500
+            && MockError::InternalServerError.status() < 600
+    );
+    assert!(
+        MockError::ServiceUnavailable.status() >= 500
+            && MockError::ServiceUnavailable.status() < 600
+    );
 }
 
 // =====================================================================
@@ -423,3 +452,4 @@ fn st_regression_version_starts_with_0_1() {
     // 本文件 (st_regression.rs) 是补充, 不替代 src/ 内部单测
     assert!(cats_mock::VERSION.starts_with("0.1."));
 }
+

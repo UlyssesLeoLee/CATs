@@ -21,10 +21,8 @@
 //! cargo test -p cats-mock --test it_e2e_compose
 //! ```
 
-use cats_mock::data::{
-    AuditEventFactory, Factory, ProjectFactory, TaskFactory, UserFactory,
-};
-use cats_mock::db::{DbFixture, SchemaSet, in_memory};
+use cats_mock::data::{AuditEventFactory, Factory, ProjectFactory, TaskFactory, UserFactory};
+use cats_mock::db::{in_memory, DbFixture, SchemaSet};
 use cats_mock::http::{MockError, MockServer, MockServerConfig, ResponseBuilder};
 use cats_mock::infra::{MockKafka, MockRedis};
 use serde_json::Value;
@@ -98,8 +96,12 @@ async fn it_db_seed_then_query_row_count() {
     let db = in_memory();
     db.apply_schema(SchemaSet::all_common()).await.unwrap();
     db.apply_seed(cats_mock::db::users_default()).await.unwrap();
-    db.apply_seed(cats_mock::db::projects_default()).await.unwrap();
-    db.apply_seed(cats_mock::db::audit_events_default()).await.unwrap();
+    db.apply_seed(cats_mock::db::projects_default())
+        .await
+        .unwrap();
+    db.apply_seed(cats_mock::db::audit_events_default())
+        .await
+        .unwrap();
     assert_eq!(db.row_count("users_credential"), 1);
     assert_eq!(db.row_count("audit_log"), 1);
 }
@@ -233,7 +235,10 @@ async fn it_redis_zset_zadd_zscore_zrange() {
     assert_eq!(r.zscore("z", "bob"), Some(2.5));
     let range = r.zrange("z", 0, -1);
     // 顺序: carol(0.5), alice(1.5), bob(2.5)
-    assert_eq!(range, vec!["carol".to_string(), "alice".to_string(), "bob".to_string()]);
+    assert_eq!(
+        range,
+        vec!["carol".to_string(), "alice".to_string(), "bob".to_string()]
+    );
 }
 
 #[actix_web::test]
@@ -242,8 +247,8 @@ async fn it_redis_expire_shortens_ttl() {
     let r = MockRedis::new();
     r.set("k", "v");
     assert!(r.expire("k", 0)); // 立即过期
-    // expire 返回 true (key 存在并设置 ttl), 但 get 应返回 None
-    // 注: 实现可能 lazy-expiry, 这里仅验证 API 调用不 panic + 至少返回 bool
+                               // expire 返回 true (key 存在并设置 ttl), 但 get 应返回 None
+                               // 注: 实现可能 lazy-expiry, 这里仅验证 API 调用不 panic + 至少返回 bool
     let _: bool = r.expire("never-set", 1); // 不存在 key, 应返回 false
 }
 
@@ -343,7 +348,9 @@ async fn it_compose_data_db_http_full_path() {
     // 2) DB fixture: 用同一 user 的 id 写入
     let db = in_memory();
     db.apply_schema(SchemaSet::all_common()).await.unwrap();
-    db.apply_seed(cats_mock::db::users_from(&[user.clone()])).await.unwrap();
+    db.apply_seed(cats_mock::db::users_from(&[user.clone()]))
+        .await
+        .unwrap();
     assert_eq!(db.row_count("users_credential"), 1);
 
     // 3) HTTP server: 启动, 用 user.username 去打 /v1/users/{id}
@@ -424,3 +431,4 @@ async fn it_http_server_returns_consistent_json_for_error() {
     assert!(json.contains("\"message\":\"user not found\""));
     assert!(json.contains("\"detail\":\"trace=xyz\""));
 }
+
