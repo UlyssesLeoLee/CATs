@@ -1,7 +1,7 @@
-# CATs 错误码表 v1.0
+# CATs 错误码表 v1.1
 
 > **文档编号**：CATs-DEV-012
-> **版本**：v1.0
+> **版本**：v1.1
 > **创建日**：2026-08-27
 > **状态**：评审前草稿（待 6 角色签字基线化 per 8/27 16:33 JST 流程）
 > **密级**：仅社内
@@ -27,6 +27,7 @@
 | 版本 | 日期 | 修订者 | 修订内容 |
 |------|------|--------|----------|
 | v1.0 | 2026-08-27 | 架构师 + Rust Lead（Mavis 接手 agent per DEC-008） | 初版：auth-service 错误码 v1.0（M1-Sprint 1 T-01 范围）+ 通用结构 + 6 类别映射 |
+| v1.1 | 2026-12-19 | 架构师 Lead + Rust Lead（Hermes 代签 per DEC-008） | T-21/T-25 三方集合对齐：§3.1 合计 28→27（user_inactive 双表重复计数修正）；新增 §3.1.1 三方对齐注记（Rust 30 / openapi 27 / proto 27，16 个内部码全部在 T-11 例外表登记并补签）；lint-error-codes.py 扩展 proto↔openapi 集合一致性门禁（自测 4/4，真实门禁 exit 0） |
 
 ---
 
@@ -142,7 +143,16 @@ gRPC `details` 字段带 `ErrorBody` 序列化 payload（与 REST 一致）。
 | 限流 / 配额 | `rate_limited` / `quota_exceeded` | 2 | §3.5 |
 | 服务端 | `server_*` | 4 | §3.6 |
 | 业务规则 | `*_inactive` / `*_mismatch` 等 | 3 | §3.7 |
-| **合计** | — | **28** | — |
+| **合计** | — | **27**（去重） | `user_inactive` 同时列于 §3.3 与 §3.7，按 1 个计 |
+
+#### 3.1.1 三方集合对齐注记（v1.1，T-25）
+
+| 方 | 集合大小 | 说明 |
+|----|---------|------|
+| 本表 §3.2-3.7 / openapi `ErrorCode` enum / proto `ErrorCode` enum | **27** | 三方逐值一致（`lint-error-codes.py` 门禁覆盖：proto↔openapi 集合一致性 + Rust 枚举外漂移） |
+| Rust `crates/common/src/error.rs` `ErrorCode` | **30** | 27 契约码中 14 个同名 + 16 个内部码（`auth_*` 别名 / `unauthorized` / `forbidden` / `not_found` / `conflict` / `internal_error` / `validation_error` / `weak_password` / `invalid_email` / `qa_blocked` / `compliance_blocked` / `upstream_*`），**全部在 `deploy/error-code-exceptions.yaml`（T-11 例外表）登记**，不对外暴露 |
+
+> 对外契约以本表 27 码为准；Rust 内部码只在 crate 内使用，边界处映射到契约码。新增码必须先改本表 + openapi + proto 三者，或登记例外表。
 
 ### 3.2 客户端请求错误 (4xx)
 
@@ -382,12 +392,12 @@ fn unauthorized() -> HttpResponse {
 4. **基线化**：v 升 B-y.y，CAB 决议书 + Baseline一览同步
 5. **引用同步**：auth-service 模块设计书 §4 / 接口设计书 §3.5 / proto 定义 / OpenAPI enum / 客户端 SDK 全部同步
 
-### 8.3 当前 v1.0 适用范围
+### 8.3 当前 v1.1 适用范围
 
 - **时间窗口**：M1-Sprint 1（2026-08-27 起，至 Sprint 1 收尾）
 - **服务范围**：auth-service（per T-01 完成判据 ④）
-- **升版预期**：Sprint 1 末 / Sprint 2 启 升 v1.1（增加 user-service 错误码章节）
+- **升版预期**：v1.1 已落地（Sprint 4 T-21/T-25 三方对齐）；user-service 错误码章节待 T-14 RBAC 落地后增补
 
 ---
 
-**文档结束（v1.0，2026-08-27）**
+**文档结束（v1.1，2026-12-19）**
