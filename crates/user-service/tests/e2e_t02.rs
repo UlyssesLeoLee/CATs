@@ -92,27 +92,20 @@ fn make_app(
 // 的回归测试不出来** —— 那才是更贵的错误。所以这里老老实实把头带上。
 //
 // ---------------------------------------------------------------------
-// 为什么角色是 Sponsor 而不是 User（这是个待拍板的发现，不是随手选的）
+// 为什么角色是 Sponsor（历史原因 + 现状，2026-12-19 更新）
 //
-// `route_to_resource_action` 把三条路由映射成：
-//   POST /v1/users        → (User, Create)
-//   GET  /v1/users/{id}   → (User, Read)
-//   PUT  /v1/users/{id}   → (User, Update)
+// 历史：旧矩阵里 `Role::User` 对 `Resource::User` 只有 Read，没有
+// Create/Update —— 普通用户不能自助注册/改档案（§4.1u 待拍板项）。
+// 当时用 Sponsor 让 e2e 覆盖真正的 CRUD 路径。
 //
-// 而 `cats_rbac::default_permissions()` 里 `Role::User` 对 `Resource::User`
-// **只有 Read**（lib.rs:283-296）—— 没有 Create，也没有 Update。
-// 逐个角色核过：Sponsor 全权；ArchitectLead 只有 Read；RustLead 只管
-// Service；DatabaseLead 对 User 只有 Read；QualityLead 只有 Read；
-// ProjectLead 只管 Sprint/Decision/Risk/Gap；SRELead 只管 Alert/KafkaTopic/
-// K8sResource；Guest 只读公开资源。
+// 现状：Sprint 3 §5.1 D-1 已拍板 A 案（收紧读 + 放开自助写），Sprint 4
+// T-14 / ADR-011 落地：矩阵新增 `User × User × Create/Update`；行级归属
+// 由 handlers 调 `cats_rbac::check_user_row_access` 强制（普通 User 只能
+// 访问自己的行，特权角色不受限）。crate 内单测 `plain_user_can_self_register`
+// 与 `row_ownership_gate_own_vs_other` 钉住新行为。
 //
-// ⇒ **`User × Create` 和 `User × Update` 在当前矩阵下只有 Sponsor 能过。**
-// crate 内已有单测 `plain_user_cannot_create_users` 把这条钉住了。
-//
-// 也就是说：普通用户既不能自助注册、也不能改自己的档案。对一个要商业化
-// 的产品来说这大概率不是本意，但**改权限矩阵是设计决策，不在修 CI 的范围
-// 内**，已单独记入 §4.1u 待拍板。这里用 Sponsor 让 e2e 覆盖到真正的 CRUD 路径，
-// 并且把上面这段原因写在文件里，免得下一个读的人以为 Sponsor 是随手选的。
+// e2e 继续用 Sponsor：它是特权角色，矩阵与行级两层都放行，覆盖 CRUD 主路径
+// 不受 D-1 影响；普通 User 的自助路径由 crate 内单测覆盖（无需真 PG）。
 // ---------------------------------------------------------------------
 // =====================================================================
 

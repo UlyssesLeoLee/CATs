@@ -12,10 +12,11 @@
 //! 由边缘 envoy 在**验签 JWT 之后**注入；客户端自带的同名头会被
 //! route 上的 `request_headers_to_remove` 剥离（lint 规则 16 守着这一点）。
 //!
-//! **本文件只做资源 × 操作级别的鉴权**。行级（"只能读自己的档案"）**没有**
-//! 实现：权限矩阵里 `Role::User` 对 `Resource::User × Read` 是有权限的，
-//! 因此任何一个已登录用户都能读任意用户的档案。行级归属属于设计决策，
-//! 不在本轮自行发明，记入 §4.1u 待拍板。
+//! **本文件做资源 × 操作级别的鉴权**；行级归属（"只能读/改自己的档案"）
+//! 已由 ADR-011（Sprint 4 T-14 / Sprint 3 D-1 拍板 A 案）落地：
+//! 矩阵放开 `Role::User × Resource::User × Create/Update`（自助注册/改档案），
+//! handlers 在角色检查通过后调 `cats_rbac::check_user_row_access` 强制
+//! 「普通 User 只能访问自己的行，特权角色不受限」。
 
 use crate::models::ErrorBody;
 use actix_web::http::StatusCode;
@@ -191,26 +192,34 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn plain_user_cannot_create_users() {
+    async fn plain_user_can_self_register() {
+        // D-1 放开自助写（ADR-011）: User 对 Resource::User 有 Create。
         let checker = RbacChecker::new();
         let req = req_with("User");
-        let (status, body) = enforce(&checker, &req, "/v1/users", "POST")
-            .await
-            .expect_err("User 在矩阵里没有 User:Create");
-        assert_eq!(status, StatusCode::FORBIDDEN);
-        assert_eq!(body.error, "operation_not_permitted");
+        assert!(enforce(&checker, &req, "/v1/users", "POST").await.is_ok());
     }
 
     #[tokio::test]
-    async fn plain_user_can_read_user_resource() {
-        // 如实记录当前矩阵语义：User 对 Resource::User 有 Read。
-        // **行级归属未实现**（见本文件顶部说明），所以这条是"已知且被钉住"的行为，
-        // 不是"认为它对"。将来若补上行级校验，这条用例必须一起改。
+    async fn plain_user_can_read_user_resource_at_matrix_level() {
+        // 矩阵层: User 对 Resource::User 有 Read（行级归属在 handlers 层
+        // 由 cats_rbac::check_user_row_access 强制, 见 ADR-011）。
         let checker = RbacChecker::new();
         let req = req_with("User");
         assert!(enforce(&checker, &req, "/v1/users/{id}", "GET")
             .await
             .is_ok());
+    }
+
+    #[test]
+    fn row_ownership_gate_own_vs_other() {
+        // ADR-011 行级归属: 自己 OK / 他人 403 / 特权角色 OK。
+        let actor = uuid::Uuid::parse_str(UID).unwrap();
+        let other = uuid::Uuid::new_v4();
+        assert!(cats_rbac::check_user_row_access(&[Role::User], actor, actor).is_ok());
+        let err = cats_rbac::check_user_row_access(&[Role::User], actor, other)
+            .expect_err("读他人档案必须被拒");
+        assert_eq!(err.http_status(), 403);
+        assert!(cats_rbac::check_user_row_access(&[Role::Sponsor], actor, other).is_ok());
     }
 
     #[tokio::test]

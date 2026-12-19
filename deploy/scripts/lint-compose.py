@@ -154,26 +154,35 @@ for name, s in services.items():
 # 真实事故: envoy.filters.http.router 只写了 name 没写 @type，
 # envoy 启动即崩: "Didn't find a registered implementation for
 # 'envoy.filters.http.router' with type URL: ''"
-with io.open(ENVOY, encoding="utf-8") as f:
-    envoy = yaml.safe_load(f)
-for lst in (envoy.get("static_resources") or {}).get("listeners") or []:
-    for fc in lst.get("filter_chains") or []:
-        for filt in fc.get("filters") or []:
-            tcfg = ((filt.get("typed_config") or {})
-                    .get("@type")
-                    if isinstance(filt.get("typed_config"), dict)
-                    else None)
-            if not tcfg:
-                err("envoy filter '%s' 缺 typed_config.@type —— envoy 会启动即崩"
-                    % filt.get("name"))
-            http_filters = ((filt.get("typed_config") or {})
-                            .get("http_filters")
-                            if isinstance(filt.get("typed_config"), dict)
-                            else None) or []
-            for hf in http_filters:
-                if not isinstance(hf.get("typed_config"), dict):
-                    err("envoy http_filter '%s' 缺 typed_config —— envoy 会启动即崩"
-                        % hf.get("name"))
+#
+# 2026-12-19（Sprint 4 T-29）：原来只扫 deploy/envoy-mvp.yaml 一份，
+# k3s 生产 ConfigMap 里的 envoy 不在范围内 —— 与规则 16 修过的
+# 「一个只看一个文件的检查证明不了边缘是安全的」同形缺口。
+# 现在复用规则 16 的 _discover_envoy_configs() 全仓发现（独立 bootstrap +
+# ConfigMap 内嵌两类形态），逐份检查。函数体在此定义，执行调用放在
+# _discover_envoy_configs 定义之后（Python 自上而下， helper 在后文）。
+_rule5_configs = 0
+
+
+def _check_envoy_typed_config(envoy, label):
+    for lst in (envoy.get("static_resources") or {}).get("listeners") or []:
+        for fc in lst.get("filter_chains") or []:
+            for filt in fc.get("filters") or []:
+                tcfg = ((filt.get("typed_config") or {})
+                        .get("@type")
+                        if isinstance(filt.get("typed_config"), dict)
+                        else None)
+                if not tcfg:
+                    err("规则 5 [%s] envoy filter '%s' 缺 typed_config.@type —— envoy 会启动即崩"
+                        % (label, filt.get("name")))
+                http_filters = ((filt.get("typed_config") or {})
+                                .get("http_filters")
+                                if isinstance(filt.get("typed_config"), dict)
+                                else None) or []
+                for hf in http_filters:
+                    if not isinstance(hf.get("typed_config"), dict):
+                        err("规则 5 [%s] envoy http_filter '%s' 缺 typed_config —— envoy 会启动即崩"
+                            % (label, hf.get("name")))
 
 # compose 注入的每个 env 变量，必须真的被该 service 的源码读过
 #
@@ -861,7 +870,9 @@ def _skip_rust_string(code, i):
     if code[i] == "r":
         m = _HEALTHZ_RAWSTR_RE.match(code, i)
         if m:
-            close = '"' + m.group(1)
+            # group(1) 对普通 r"..."（无 # 前缀）是 None —— 2026-12-19 修：
+            # game-localization-service 引入 r"..." 原始串后此处 TypeError 崩溃。
+            close = '"' + (m.group(1) or "")
             j = code.find(close, m.end())
             return len(code) if j < 0 else j + len(close)
         return i + 1
@@ -1728,6 +1739,15 @@ def _discover_envoy_configs():
     return out
 
 
+# 规则 5 执行（T-29）：对每份发现的边缘配置跑 typed_config 检查。
+# 放在这里是因为 _discover_envoy_configs 刚定义完；err() 是累积的，
+# 报错顺序不影响门禁判定。
+for _label5, _doc5, _raw5 in _discover_envoy_configs():
+    if isinstance(_doc5, dict):
+        _rule5_configs += 1
+        _check_envoy_typed_config(_doc5, _label5)
+
+
 def _envoy_routes_and_http_filters(doc):
     """从 envoy bootstrap 里取 (http_filter 名列表, 路由列表)。
 
@@ -2126,7 +2146,8 @@ print("  OK    规则 1  %d 个 service 全部显式声明 command" % len(MUST_D
 print("  OK    规则 2  宿主端口无重复")
 print("  OK    规则 3  所有 DATABASE_URL 指向的库都由 db-init 创建，且相关 service 等它")
 print("  OK    规则 4  声明了 *_TOPIC 的 service 都等 kafka-init")
-print("  OK    规则 5  envoy 每个 filter 都有 typed_config")
+print("  OK    规则 5  %d 份边缘配置（含 k3s ConfigMap）的每个 filter 都有 typed_config"
+      % _rule5_configs)
 print("  OK    规则 6  compose 注入的每个 env 变量都被源码读过")
 print("  OK    规则 7  src/ 下没有新增的未编译 .rs 文件")
 print("  OK    规则 8  每个产出二进制的 crate 都在 ci-docker-build 的 matrix 里")

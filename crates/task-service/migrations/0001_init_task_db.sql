@@ -3,57 +3,26 @@
 -- 引用: doc/03-详细设计/数据库设计/CATs_数据库设计书_v2.0.md §6.6
 -- 引用: doc/03-详细设计/接口设计/CATs_接口设计书_v2.0.md §6.4
 --
--- MVP 范围 (per §6.4.6 Sprint 1 完成判据):
--- - tasks 主表 (id, project_id, status 状态机, src/tgt lang, media_type)
--- - 状态机: pending → in_progress → completed → qa_blocked (per §6.4.5 + 错误码表 §6 QA_BLOCKED)
--- - task_events_outbox (per §2 Outbox 模式, K3s 阶段二使用)
+-- ---------------------------------------------------------------------
+-- 已停用 (per 2026-12-20 Sprint4 T-28 真实 PG 验证，PR #27 e2e 实证)
+--
+-- 本文件描述的是"翻译任务队列"模型 (org_id / title / media_type /
+-- assigned_to / qa_violations)，与 task-service 实际代码不符：
+-- src/db.rs / handlers.rs / models.rs 读写的是"通用任务"模型
+-- (task_type / input_payload / output_payload / progress / error_message)。
+--
+-- 三份 init 都以 IF NOT EXISTS 建同名 tasks 表，而本文件文件名排序
+-- 最前、最先执行，于是它抢先建成旧模型表，后两份 init 的 CREATE TABLE
+-- 被静默跳过。生产 POST /v1/tasks 写 task_type / input_payload 列时
+-- 直接 500（CI e2e 实证：4 条用例 left: 500, right: 201）。
+--
+-- 处理：以 src/db.rs 实际使用的列为权威，即 20260920_0001_init.sql
+-- （与 notification-service / file-service 2026-10-03 的停用先例同策）。
+-- 本文件因此不再建表；org_id 多租户 / QA 阻断语义如需保留，应另起
+-- 新 migration 增列，不要复活旧模型。task_events_outbox 亦停用
+-- （当前 outbox 正主是 project_db.outbox_event，见 T-22 集成设计书）。
+-- ---------------------------------------------------------------------
 
 CREATE EXTENSION IF NOT EXISTS "pgcrypto";
 
-CREATE TABLE IF NOT EXISTS tasks (
-    id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    project_id    UUID NOT NULL,
-    org_id        UUID NOT NULL,                          -- 多租户隔离
-    title         TEXT NOT NULL,
-    description   TEXT,
-    status        TEXT NOT NULL DEFAULT 'pending',        -- pending / in_progress / completed / qa_blocked / failed
-    media_type    TEXT NOT NULL DEFAULT 'document',       -- document / video / audio / image
-    source_lang   TEXT,                                    -- BCP-47
-    target_lang   TEXT,
-    assigned_to   UUID,                                    -- translator user_id
-    qa_violations JSONB DEFAULT '[]'::jsonb,               -- QA 阻断原因 (per §6.4.5 + 错误码表 §6)
-    created_by    UUID NOT NULL,
-    created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
-    updated_at    TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-
-CREATE INDEX IF NOT EXISTS idx_tasks_project_id ON tasks (project_id);
-CREATE INDEX IF NOT EXISTS idx_tasks_org_id ON tasks (org_id);
-CREATE INDEX IF NOT EXISTS idx_tasks_status ON tasks (status);
-CREATE INDEX IF NOT EXISTS idx_tasks_assigned_to ON tasks (assigned_to);
-
-CREATE OR REPLACE FUNCTION trg_set_updated_at() RETURNS trigger AS $$
-BEGIN
-    NEW.updated_at = now();
-    RETURN NEW;
-END;
-$$ LANGUAGE plpgsql;
-
-DROP TRIGGER IF EXISTS tasks_set_updated_at ON tasks;
-CREATE TRIGGER tasks_set_updated_at
-    BEFORE UPDATE ON tasks
-    FOR EACH ROW
-    EXECUTE FUNCTION trg_set_updated_at();
-
--- task_events_outbox (per §2 Outbox, MVP schema 已建, K3s 阶段二 Debezium 启用)
-CREATE TABLE IF NOT EXISTS task_events_outbox (
-    id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    task_id     UUID NOT NULL,
-    event_type  TEXT NOT NULL,                              -- task.created / task.assigned / task.completed ...
-    payload     JSONB NOT NULL,
-    created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
-    processed_at TIMESTAMPTZ
-);
-
-CREATE INDEX IF NOT EXISTS idx_task_events_unprocessed
-    ON task_events_outbox (created_at) WHERE processed_at IS NULL;
+-- 故意留空：权威 schema 见 20260920_0001_init.sql

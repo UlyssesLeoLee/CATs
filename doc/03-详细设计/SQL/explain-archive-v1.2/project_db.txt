@@ -1,0 +1,209 @@
+=== T-23 EXPLAIN archive: project_db ===
+                                                      version                                                       
+--------------------------------------------------------------------------------------------------------------------
+ PostgreSQL 18.7 (Debian 18.7-1.pgdg13+5) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+(1 row)
+
+INSERT 0 10000
+INSERT 0 10000
+INSERT 0 10000
+ANALYZE
+ANALYZE
+ANALYZE
+=== Q1: projects pagination (workspace_id + status, ORDER BY created_at DESC LIMIT 20) ===
+                                                        QUERY PLAN                                                        
+--------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=543.49..543.54 rows=20 width=57) (actual time=2.078..2.081 rows=20.00 loops=1)
+   Buffers: shared hit=154
+   ->  Sort  (cost=543.49..565.99 rows=9000 width=57) (actual time=2.077..2.078 rows=20.00 loops=1)
+         Sort Key: created_at DESC
+         Sort Method: top-N heapsort  Memory: 27kB
+         Buffers: shared hit=154
+         ->  Seq Scan on projects  (cost=0.00..304.00 rows=9000 width=57) (actual time=0.011..1.190 rows=9000.00 loops=1)
+               Filter: ((workspace_id = '11111111-1111-4111-8111-111111111111'::uuid) AND (status = 'active'::text))
+               Rows Removed by Filter: 1000
+               Buffers: shared hit=154
+ Planning:
+   Buffers: shared hit=54 read=3
+ Planning Time: 0.280 ms
+ Execution Time: 2.101 ms
+(14 rows)
+
+=== Q3: TM exact match (project_id + source_text, LIMIT 5) ===
+                                                                      QUERY PLAN                                                                       
+-------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=329.00..432.78 rows=5 width=70) (actual time=1.923..2.403 rows=1.00 loops=1)
+   Buffers: shared hit=336
+   InitPlan 1
+     ->  Limit  (cost=329.00..329.00 rows=1 width=24) (actual time=1.573..1.573 rows=1.00 loops=1)
+           Buffers: shared hit=154
+           ->  Sort  (cost=329.00..354.00 rows=10000 width=24) (actual time=1.573..1.573 rows=1.00 loops=1)
+                 Sort Key: projects.created_at DESC
+                 Sort Method: top-N heapsort  Memory: 25kB
+                 Buffers: shared hit=154
+                 ->  Seq Scan on projects  (cost=0.00..279.00 rows=10000 width=24) (actual time=0.005..0.890 rows=10000.00 loops=1)
+                       Filter: (workspace_id = '11111111-1111-4111-8111-111111111111'::uuid)
+                       Buffers: shared hit=154
+   ->  Append  (cost=0.00..332.08 rows=16 width=70) (actual time=1.922..2.401 rows=1.00 loops=1)
+         Buffers: shared hit=336
+         ->  Seq Scan on translation_memory_p00 translation_memory_1  (cost=0.00..0.00 rows=1 width=72) (never executed)
+               Filter: ((project_id = (InitPlan 1).col1) AND (source_text = 'seed source 4242'::text))
+         ->  Seq Scan on translation_memory_p01 translation_memory_2  (cost=0.00..0.00 rows=1 width=72) (never executed)
+               Filter: ((project_id = (InitPlan 1).col1) AND (source_text = 'seed source 4242'::text))
+         ->  Seq Scan on translation_memory_p02 translation_memory_3  (cost=0.00..332.00 rows=1 width=41) (actual time=0.347..0.825 rows=1.00 loops=1)
+               Filter: ((project_id = (InitPlan 1).col1) AND (source_text = 'seed source 4242'::text))
+               Rows Removed by Filter: 9999
+               Buffers: shared hit=182
+         ->  Seq Scan on translation_memory_p03 translation_memory_4  (cost=0.00..0.00 rows=1 width=72) (never executed)
+               Filter: ((project_id = (InitPlan 1).col1) AND (source_text = 'seed source 4242'::text))
+         ->  Seq Scan on translation_memory_p04 translation_memory_5  (cost=0.00..0.00 rows=1 width=72) (never executed)
+               Filter: ((project_id = (InitPlan 1).col1) AND (source_text = 'seed source 4242'::text))
+         ->  Seq Scan on translation_memory_p05 translation_memory_6  (cost=0.00..0.00 rows=1 width=72) (never executed)
+               Filter: ((project_id = (InitPlan 1).col1) AND (source_text = 'seed source 4242'::text))
+         ->  Seq Scan on translation_memory_p06 translation_memory_7  (cost=0.00..0.00 rows=1 width=72) (never executed)
+               Filter: ((project_id = (InitPlan 1).col1) AND (source_text = 'seed source 4242'::text))
+         ->  Seq Scan on translation_memory_p07 translation_memory_8  (cost=0.00..0.00 rows=1 width=72) (never executed)
+               Filter: ((project_id = (InitPlan 1).col1) AND (source_text = 'seed source 4242'::text))
+         ->  Seq Scan on translation_memory_p08 translation_memory_9  (cost=0.00..0.00 rows=1 width=72) (never executed)
+               Filter: ((project_id = (InitPlan 1).col1) AND (source_text = 'seed source 4242'::text))
+         ->  Seq Scan on translation_memory_p09 translation_memory_10  (cost=0.00..0.00 rows=1 width=72) (never executed)
+               Filter: ((project_id = (InitPlan 1).col1) AND (source_text = 'seed source 4242'::text))
+         ->  Seq Scan on translation_memory_p10 translation_memory_11  (cost=0.00..0.00 rows=1 width=72) (never executed)
+               Filter: ((project_id = (InitPlan 1).col1) AND (source_text = 'seed source 4242'::text))
+         ->  Seq Scan on translation_memory_p11 translation_memory_12  (cost=0.00..0.00 rows=1 width=72) (never executed)
+               Filter: ((project_id = (InitPlan 1).col1) AND (source_text = 'seed source 4242'::text))
+         ->  Seq Scan on translation_memory_p12 translation_memory_13  (cost=0.00..0.00 rows=1 width=72) (never executed)
+               Filter: ((project_id = (InitPlan 1).col1) AND (source_text = 'seed source 4242'::text))
+         ->  Seq Scan on translation_memory_p13 translation_memory_14  (cost=0.00..0.00 rows=1 width=72) (never executed)
+               Filter: ((project_id = (InitPlan 1).col1) AND (source_text = 'seed source 4242'::text))
+         ->  Seq Scan on translation_memory_p14 translation_memory_15  (cost=0.00..0.00 rows=1 width=72) (never executed)
+               Filter: ((project_id = (InitPlan 1).col1) AND (source_text = 'seed source 4242'::text))
+         ->  Seq Scan on translation_memory_p15 translation_memory_16  (cost=0.00..0.00 rows=1 width=72) (never executed)
+               Filter: ((project_id = (InitPlan 1).col1) AND (source_text = 'seed source 4242'::text))
+ Planning:
+   Buffers: shared hit=412 read=1
+ Planning Time: 0.885 ms
+ Execution Time: 2.434 ms
+(52 rows)
+
+=== Q4: TM fuzzy match (tm_vectors HNSW cosine, threshold 0.85, LIMIT 10) ===
+                                                                                           QUERY PLAN                                                                                           
+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=465.56..577.90 rows=10 width=57) (actual time=2.438..3.620 rows=10.00 loops=1)
+   Buffers: shared hit=426
+   InitPlan 1
+     ->  Aggregate  (cost=12.80..12.81 rows=1 width=32) (actual time=0.149..0.149 rows=1.00 loops=1)
+           ->  Function Scan on generate_series  (cost=0.00..10.24 rows=1024 width=0) (actual time=0.057..0.090 rows=1024.00 loops=1)
+   InitPlan 2
+     ->  Aggregate  (cost=12.80..12.81 rows=1 width=32) (actual time=0.140..0.140 rows=1.00 loops=1)
+           ->  Function Scan on generate_series generate_series_1  (cost=0.00..10.24 rows=1024 width=0) (actual time=0.037..0.086 rows=1024.00 loops=1)
+   InitPlan 3
+     ->  Limit  (cost=329.00..329.00 rows=1 width=24) (actual time=1.576..1.576 rows=1.00 loops=1)
+           Buffers: shared hit=154
+           ->  Sort  (cost=329.00..354.00 rows=10000 width=24) (actual time=1.576..1.576 rows=1.00 loops=1)
+                 Sort Key: projects.created_at DESC
+                 Sort Method: top-N heapsort  Memory: 25kB
+                 Buffers: shared hit=154
+                 ->  Seq Scan on projects  (cost=0.00..279.00 rows=10000 width=24) (actual time=0.004..0.893 rows=10000.00 loops=1)
+                       Filter: (workspace_id = '11111111-1111-4111-8111-111111111111'::uuid)
+                       Buffers: shared hit=154
+   InitPlan 4
+     ->  Aggregate  (cost=12.80..12.81 rows=1 width=32) (actual time=0.150..0.150 rows=1.00 loops=1)
+           ->  Function Scan on generate_series generate_series_2  (cost=0.00..10.24 rows=1024 width=0) (actual time=0.057..0.090 rows=1024.00 loops=1)
+   ->  Nested Loop  (cost=98.11..37599.29 rows=3338 width=57) (actual time=2.438..3.617 rows=10.00 loops=1)
+         Buffers: shared hit=426
+         ->  Index Scan using idx_tm_vectors_hnsw on tm_vectors v  (cost=98.11..34755.01 rows=3333 width=42) (actual time=2.145..2.545 rows=10.00 loops=1)
+               Order By: (embedding <=> ((('['::text || (InitPlan 2).col1) || ']'::text))::vector)
+               Filter: ((project_id = (InitPlan 3).col1) AND (('1'::double precision - (embedding <=> ((('['::text || (InitPlan 4).col1) || ']'::text))::vector)) >= '0.85'::double precision))
+               Index Searches: 1
+               Buffers: shared hit=330
+         ->  Append  (cost=0.00..0.67 rows=16 width=57) (actual time=0.002..0.002 rows=1.00 loops=10)
+               Buffers: shared hit=30
+               ->  Seq Scan on translation_memory_p00 tm_1  (cost=0.00..0.00 rows=1 width=88) (never executed)
+                     Filter: ((project_id = (InitPlan 3).col1) AND (id = v.tm_id))
+               ->  Seq Scan on translation_memory_p01 tm_2  (cost=0.00..0.00 rows=1 width=88) (never executed)
+                     Filter: ((project_id = (InitPlan 3).col1) AND (id = v.tm_id))
+               ->  Index Scan using translation_memory_p02_pkey on translation_memory_p02 tm_3  (cost=0.29..0.59 rows=1 width=57) (actual time=0.002..0.002 rows=1.00 loops=10)
+                     Index Cond: ((project_id = (InitPlan 3).col1) AND (id = v.tm_id))
+                     Index Searches: 10
+                     Buffers: shared hit=30
+               ->  Seq Scan on translation_memory_p03 tm_4  (cost=0.00..0.00 rows=1 width=88) (never executed)
+                     Filter: ((project_id = (InitPlan 3).col1) AND (id = v.tm_id))
+               ->  Seq Scan on translation_memory_p04 tm_5  (cost=0.00..0.00 rows=1 width=88) (never executed)
+                     Filter: ((project_id = (InitPlan 3).col1) AND (id = v.tm_id))
+               ->  Seq Scan on translation_memory_p05 tm_6  (cost=0.00..0.00 rows=1 width=88) (never executed)
+                     Filter: ((project_id = (InitPlan 3).col1) AND (id = v.tm_id))
+               ->  Seq Scan on translation_memory_p06 tm_7  (cost=0.00..0.00 rows=1 width=88) (never executed)
+                     Filter: ((project_id = (InitPlan 3).col1) AND (id = v.tm_id))
+               ->  Seq Scan on translation_memory_p07 tm_8  (cost=0.00..0.00 rows=1 width=88) (never executed)
+                     Filter: ((project_id = (InitPlan 3).col1) AND (id = v.tm_id))
+               ->  Seq Scan on translation_memory_p08 tm_9  (cost=0.00..0.00 rows=1 width=88) (never executed)
+                     Filter: ((project_id = (InitPlan 3).col1) AND (id = v.tm_id))
+               ->  Seq Scan on translation_memory_p09 tm_10  (cost=0.00..0.00 rows=1 width=88) (never executed)
+                     Filter: ((project_id = (InitPlan 3).col1) AND (id = v.tm_id))
+               ->  Seq Scan on translation_memory_p10 tm_11  (cost=0.00..0.00 rows=1 width=88) (never executed)
+                     Filter: ((project_id = (InitPlan 3).col1) AND (id = v.tm_id))
+               ->  Seq Scan on translation_memory_p11 tm_12  (cost=0.00..0.00 rows=1 width=88) (never executed)
+                     Filter: ((project_id = (InitPlan 3).col1) AND (id = v.tm_id))
+               ->  Seq Scan on translation_memory_p12 tm_13  (cost=0.00..0.00 rows=1 width=88) (never executed)
+                     Filter: ((project_id = (InitPlan 3).col1) AND (id = v.tm_id))
+               ->  Seq Scan on translation_memory_p13 tm_14  (cost=0.00..0.00 rows=1 width=88) (never executed)
+                     Filter: ((project_id = (InitPlan 3).col1) AND (id = v.tm_id))
+               ->  Seq Scan on translation_memory_p14 tm_15  (cost=0.00..0.00 rows=1 width=88) (never executed)
+                     Filter: ((project_id = (InitPlan 3).col1) AND (id = v.tm_id))
+               ->  Seq Scan on translation_memory_p15 tm_16  (cost=0.00..0.00 rows=1 width=88) (never executed)
+                     Filter: ((project_id = (InitPlan 3).col1) AND (id = v.tm_id))
+ Planning:
+   Buffers: shared hit=131 dirtied=1
+ Planning Time: 0.595 ms
+ Execution Time: 3.710 ms
+(68 rows)
+
+INSERT 0 10000
+ANALYZE
+=== Q6a: game_locale_units unique lookup (project_id, engine, unit_id) ===
+                                                                                QUERY PLAN                                                                                 
+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Index Scan using game_locale_units_project_id_engine_unit_id_key on game_locale_units  (cost=329.29..337.31 rows=1 width=65) (actual time=1.760..1.761 rows=1.00 loops=1)
+   Index Cond: ((project_id = (InitPlan 1).col1) AND (engine = 'godot'::text) AND (unit_id = 'unit-4242'::text))
+   Index Searches: 1
+   Buffers: shared hit=157
+   InitPlan 1
+     ->  Limit  (cost=329.00..329.00 rows=1 width=24) (actual time=1.747..1.747 rows=1.00 loops=1)
+           Buffers: shared hit=154
+           ->  Sort  (cost=329.00..354.00 rows=10000 width=24) (actual time=1.746..1.746 rows=1.00 loops=1)
+                 Sort Key: projects.created_at DESC
+                 Sort Method: top-N heapsort  Memory: 25kB
+                 Buffers: shared hit=154
+                 ->  Seq Scan on projects  (cost=0.00..279.00 rows=10000 width=24) (actual time=0.007..1.047 rows=10000.00 loops=1)
+                       Filter: (workspace_id = '11111111-1111-4111-8111-111111111111'::uuid)
+                       Buffers: shared hit=154
+ Planning:
+   Buffers: shared hit=56 read=2
+ Planning Time: 0.197 ms
+ Execution Time: 1.773 ms
+(18 rows)
+
+=== Q6b: game_locale_units incremental diff (project_id + content_hash) ===
+                                                                   QUERY PLAN                                                                   
+------------------------------------------------------------------------------------------------------------------------------------------------
+ Index Scan using idx_glu_content_hash on game_locale_units  (cost=329.41..337.43 rows=1 width=25) (actual time=1.586..1.587 rows=1.00 loops=1)
+   Index Cond: ((project_id = (InitPlan 1).col1) AND (content_hash = 'fe7ecc4de28b2c83c016b5c6c2acd826'::text))
+   Index Searches: 1
+   Buffers: shared hit=158
+   InitPlan 1
+     ->  Limit  (cost=329.00..329.00 rows=1 width=24) (actual time=1.577..1.577 rows=1.00 loops=1)
+           Buffers: shared hit=154
+           ->  Sort  (cost=329.00..354.00 rows=10000 width=24) (actual time=1.576..1.576 rows=1.00 loops=1)
+                 Sort Key: projects.created_at DESC
+                 Sort Method: top-N heapsort  Memory: 25kB
+                 Buffers: shared hit=154
+                 ->  Seq Scan on projects  (cost=0.00..279.00 rows=10000 width=24) (actual time=0.003..0.872 rows=10000.00 loops=1)
+                       Filter: (workspace_id = '11111111-1111-4111-8111-111111111111'::uuid)
+                       Buffers: shared hit=154
+ Planning:
+   Buffers: shared hit=2
+ Planning Time: 0.097 ms
+ Execution Time: 1.595 ms
+(18 rows)
+

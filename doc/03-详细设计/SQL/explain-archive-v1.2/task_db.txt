@@ -1,0 +1,50 @@
+=== T-23 EXPLAIN archive: task_db ===
+                                                      version                                                       
+--------------------------------------------------------------------------------------------------------------------
+ PostgreSQL 18.7 (Debian 18.7-1.pgdg13+5) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+(1 row)
+
+INSERT 0 100000
+ANALYZE
+=== Q2: tasks by project + status filter (ORDER BY created_at DESC LIMIT 50) ===
+                                                                  QUERY PLAN                                                                  
+----------------------------------------------------------------------------------------------------------------------------------------------
+ Limit  (cost=0.29..6.95 rows=50 width=48) (actual time=0.009..0.038 rows=50.00 loops=1)
+   Buffers: shared hit=76
+   ->  Index Scan using idx_tasks_created_at on tasks  (cost=0.29..8913.78 rows=66920 width=48) (actual time=0.008..0.034 rows=50.00 loops=1)
+         Filter: ((status = ANY ('{pending,running}'::text[])) AND (project_id = '33333333-3333-4333-8333-333333333333'::uuid))
+         Rows Removed by Filter: 24
+         Index Searches: 1
+         Buffers: shared hit=76
+ Planning:
+   Buffers: shared hit=92 read=3
+ Planning Time: 0.262 ms
+ Execution Time: 0.051 ms
+(11 rows)
+
+=== Q5: report daily task count (project_id + 7-day window, GROUP BY day) ===
+                                                                      QUERY PLAN                                                                      
+------------------------------------------------------------------------------------------------------------------------------------------------------
+ Sort  (cost=5125.13..5185.18 rows=24018 width=16) (actual time=9.487..9.487 rows=8.00 loops=1)
+   Sort Key: (date_trunc('day'::text, created_at))
+   Sort Method: quicksort  Memory: 25kB
+   Buffers: shared hit=531
+   ->  HashAggregate  (cost=3077.38..3377.60 rows=24018 width=16) (actual time=9.449..9.483 rows=8.00 loops=1)
+         Group Key: date_trunc('day'::text, created_at)
+         Batches: 1  Memory Usage: 545kB
+         Buffers: shared hit=531
+         ->  Bitmap Heap Scan on tasks  (cost=637.78..2928.36 rows=29803 width=8) (actual time=0.696..6.545 rows=30239.00 loops=1)
+               Recheck Cond: ((created_at >= (now() - '7 days'::interval)) AND (created_at < now()))
+               Filter: (project_id = '33333333-3333-4333-8333-333333333333'::uuid)
+               Heap Blocks: exact=447
+               Buffers: shared hit=531
+               ->  Bitmap Index Scan on idx_tasks_created_at  (cost=0.00..630.33 rows=29803 width=0) (actual time=0.658..0.658 rows=30239.00 loops=1)
+                     Index Cond: ((created_at >= (now() - '7 days'::interval)) AND (created_at < now()))
+                     Index Searches: 1
+                     Buffers: shared hit=84
+ Planning:
+   Buffers: shared hit=14 read=1
+ Planning Time: 0.102 ms
+ Execution Time: 9.513 ms
+(21 rows)
+

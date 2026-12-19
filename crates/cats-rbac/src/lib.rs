@@ -280,7 +280,7 @@ pub fn default_permissions() -> Vec<Permission> {
         }
     }
 
-    // User: 自己的资源 Read / Update
+    // User: 自己的资源 Read（行级归属由服务层 enforce, 见 ADR-011 / check_user_row_access）
     for r in [
         Resource::User,
         Resource::Task,
@@ -292,6 +292,17 @@ pub fn default_permissions() -> Vec<Permission> {
             role: Role::User,
             resource: r,
             action: Action::Read,
+        });
+    }
+
+    // D-1 放开自助写（Sprint 3 §5.1 拍板 A 案, Sprint 4 T-14 / ADR-011）:
+    // 普通 User 可自助注册（Create）与修改自己档案（Update）。
+    // Update 的行级归属（只能改自己）由服务层调 check_user_row_access 强制。
+    for a in [Action::Create, Action::Update] {
+        perms.push(Permission {
+            role: Role::User,
+            resource: Resource::User,
+            action: a,
         });
     }
 
@@ -478,9 +489,105 @@ impl Default for RbacChecker {
 // 6. 单元测试 (per cats-mock 16 域 smoke 模板化, 2fc3d96 落地)
 // =====================================================================
 
+/// 行级归属闸门（ADR-011, Sprint 4 T-14 / Sprint 3 D-1「收紧读」）。
+///
+/// 角色矩阵只回答「该角色有没有这类操作」；「这一行是不是你的」由本函数回答。
+/// 用于 `Resource::User` 的读 / 更新路径（user-service handlers 在角色检查通过后调用）:
+/// - 特权角色（Sponsor / ArchitectLead / DatabaseLead / QualityLead —— 矩阵中
+///   对 User 有 Read 的非普通 User 角色）直接放行;
+/// - 普通 User 仅当 `actor_id == target_id` 放行, 否则 403。
+///
+/// 复用既有 `RbacError::Forbidden` 变体（required_role=Sponsor 表示「读他人档案
+/// 需特权角色」）, 不新增错误变体 → 错误契约与 http_status 映射零涟漪。
+pub fn check_user_row_access(
+    roles: &[Role],
+    actor_id: uuid::Uuid,
+    target_id: uuid::Uuid,
+) -> Result<(), RbacError> {
+    let privileged = roles.iter().any(|r| {
+        matches!(
+            r,
+            Role::Sponsor | Role::ArchitectLead | Role::DatabaseLead | Role::QualityLead
+        )
+    });
+    if privileged || actor_id == target_id {
+        Ok(())
+    } else {
+        Err(RbacError::Forbidden {
+            required_role: Role::Sponsor,
+            actual_role: Role::User,
+        })
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // ---- ADR-011 / T-14: D-1 新矩阵 + 行级归属 ----
+
+    #[tokio::test]
+    async fn test_user_can_self_register_and_update() {
+        let checker = RbacChecker::new();
+        // D-1 放开自助写: User 对 Resource::User 有 Create / Update
+        checker
+            .check_roles(&[Role::User], Resource::User, Action::Create)
+            .await
+            .expect("自助注册应放行");
+        checker
+            .check_roles(&[Role::User], Resource::User, Action::Update)
+            .await
+            .expect("自助改档案应放行（行级归属另由 check_user_row_access 强制）");
+    }
+
+    #[tokio::test]
+    async fn test_user_still_cannot_delete_users() {
+        let checker = RbacChecker::new();
+        let result = checker
+            .check_roles(&[Role::User], Resource::User, Action::Delete)
+            .await;
+        assert!(matches!(result, Err(RbacError::Forbidden { .. })));
+    }
+
+    #[test]
+    fn test_row_access_own_profile_ok() {
+        let id = uuid::Uuid::new_v4();
+        assert!(check_user_row_access(&[Role::User], id, id).is_ok());
+    }
+
+    #[test]
+    fn test_row_access_other_profile_forbidden() {
+        let actor = uuid::Uuid::new_v4();
+        let other = uuid::Uuid::new_v4();
+        let err = check_user_row_access(&[Role::User], actor, other)
+            .expect_err("读他人档案必须 403（D-1 收紧读）");
+        assert!(matches!(err, RbacError::Forbidden { .. }));
+        assert_eq!(err.http_status(), 403);
+    }
+
+    #[test]
+    fn test_row_access_privileged_roles_ok() {
+        let actor = uuid::Uuid::new_v4();
+        let other = uuid::Uuid::new_v4();
+        for role in [
+            Role::Sponsor,
+            Role::ArchitectLead,
+            Role::DatabaseLead,
+            Role::QualityLead,
+        ] {
+            assert!(
+                check_user_row_access(&[role], actor, other).is_ok(),
+                "{role:?} 应可读他人档案"
+            );
+        }
+    }
+
+    #[test]
+    fn test_row_access_guest_forbidden() {
+        let actor = uuid::Uuid::new_v4();
+        let other = uuid::Uuid::new_v4();
+        assert!(check_user_row_access(&[Role::Guest], actor, other).is_err());
+    }
 
     #[tokio::test]
     async fn test_sponsor_has_full_access() {

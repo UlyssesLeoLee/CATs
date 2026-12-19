@@ -439,7 +439,7 @@ font.size.14    →   fs.body          →   segment.fontSize
 | 层 | `--toon-*` 落位 | 说明 |
 |---|---|---|
 | Primitive | 不新增 | 色板原始值与语义 token 同处语义层，避免 primitives 出现仅供 3D 视口使用的原子值 |
-| Semantic | **色板 10 条 + 渲染参数 10 条 + 界面参数 9 条 = CSS 变量 29 条**（本节） | v1.3 起作用域为**客户端全域**（3D 视口 + 全部 2D 界面）；规划落位 `packages/tokens/semantic.ts`（§7.1），客户端当前落位 `apps/cats-client/src/lib/toon-tokens.css` + `toon3d.ts` 的 `TOON` / `TOON_SPEC`，两处必须逐值一致 |
+| Semantic | **色板 10 条 + 渲染参数 10 条 + 界面参数 10 条 = CSS 变量 30 条**（本节） | v1.3 起作用域为**客户端全域**（3D 视口 + 全部 2D 界面）；规划落位 `packages/tokens/semantic.ts`（§7.1），客户端当前落位 `apps/cats-client/src/lib/toon-tokens.css` + `toon3d.ts` 的 `TOON` / `TOON_SPEC`，两处必须逐值一致 |
 | Component | 引用语义层 | 客户端组件直接消费 `--toon-*`，不新增组件级常量 |
 
 **色板（10 条，与 §2.5.3 一一对应）**
@@ -472,7 +472,7 @@ font.size.14    →   fs.body          →   segment.fontSize
 | `--toon-panel-border` | 4px | 视口容器墨线分格边框 |
 | `--toon-panel-cut` | 22px | 漫画分格四角切角尺寸 |
 
-**界面参数（2D 界面，v1.3 增 —— 9 条 CSS 变量）**
+**界面参数（2D 界面，v1.3 增 —— 10 条 CSS 变量；v1.4 订正计数，表内实为 10 行）**
 
 | Token | 值 | 用途 |
 |-------|----|------|
@@ -493,7 +493,7 @@ font.size.14    →   fs.body          →   segment.fontSize
 - **描边采用"屏幕像素制"**：顶点沿视空间法线外扩，外扩量与视深度成正比 ⇒ 屏幕上线宽恒定。
   若按物体尺寸给固定外扩量，大面会粗得发黑、小体会细得看不见 —— 两者都不可接受；
 - `--toon-*` 目前实现在 `apps/cats-client/src/lib/toon-tokens.css`（客户端本地令牌文件）；
-  §7.3 的 `packages/tokens/` 三件套同步**尚未落地**（客户端当前无该目录）；
+  §7.3 的 `packages/tokens/` 三件套（tokens.css / tokens.ts / tokens.json）**已落地**（Sprint 4 T-36，2026-12-19）：由 `apps/cats-client/tools/sync-tokens.mjs` 从客户端 CSS 确定性生成，`check-token-parity.mjs` 门禁扩展为五方逐值一致（设计书 ↔ 客户端 CSS ↔ 三件套 ↔ toon3d.ts）；
 - v1.3 起 `--toon-*` 在客户端**全域生效**（3D 视口 + 全部 2D 界面，边界声明见 §2.5.1）；
   组合样式落位 `apps/cats-client/src/lib/toon-theme.css`（只引用 token，自身不写字面色值）；
 - **同步点只有一处**：CSS 变量 ↔ 本节表格逐值一致，由

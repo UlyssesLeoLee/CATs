@@ -129,3 +129,33 @@ ORDER BY day;
 | DBA | 架构师(Mavis 接手 agent per DEC-008) | 2026-09-19 | ✅ 5 query < 1ms MVP 验收通过 |
 
 > 永久代签 per 守门 #14 v3 + 9/8 15:19 强化。真人到位后追溯签字覆盖修订历史。
+
+## §8 CI 实证归档（T-23，2026-12-19）
+
+**判据**: 真 PG 18 上 `EXPLAIN (ANALYZE, BUFFERS, FORMAT TEXT)` 的**原始 plan 输出**归档（§3 只有结论数字，无原始输出；本机无 PG/docker daemon，故走 CI 实证路线，与 T-33 先例一致）。
+
+### §8.1 归档位置与触发方式
+
+- **执行位置**: `.github/workflows/ci-rust-test.yaml` 的 `e2e (real PostgreSQL)` job，新增步骤 `EXPLAIN hot-query archive (T-23)`（在全部 e2e suite 之后）+ `Upload EXPLAIN hot-query archive (T-23)`。
+- **数据库**: 该 job 已有的 `pgvector/pgvector:pg18` service（PG 18 系列 + pgvector，与本报告 §2 基线 PG 18.6 + pgvector 同大版本；精确小版本以归档 txt 首行 `SELECT version()` 输出为准），migrations 由 `deploy/scripts/init-databases.sh` 灌入。
+- **SQL**: `deploy/scripts/explain-hot-queries.sql`，按 `-- @database <db>` 标记分段，CI 用 awk 拆段后逐库 `psql -f`：
+  - `project_db`: Q1（projects 分页）/ Q3（TM 精确命中）/ Q4（tm_vectors HNSW 余弦）+ seed（10K projects / 10K TM / 10K 1024 维向量）
+  - `task_db`: Q2（tasks 状态过滤）/ Q5（report 日用量统计，report 复用 task_db）+ seed（100K tasks）
+- **归档产物**: GitHub Actions artifact **`explain-hot-queries`**（retention 30 天），内含 `explain-archive/project_db.txt`、`explain-archive/task_db.txt`（原始 plan + BUFFERS + `version()` + seed 行数）及拆段后的 `.queries.sql`。
+- **触发方式**: push 到 `main` / `dev` / `feature/**` / `feat/**`、任意 pull_request、或手动 `workflow_dispatch`。下载: Actions run 页面 → Artifacts → `explain-hot-queries`。
+- **失败语义**: 步骤 `continue-on-error: true`（不阻塞流水线），但失败库会在步骤输出标 `FAILED <db>` 并写入对应 txt，步骤本身非零退出留痕。
+
+### §8.2 与 §3 的口径差异（如实登记）
+
+1. **schema 漂移**: §3 写于 Sprint 2，按当时设计书假设 `projects.org_id`、`translation_memory.tenant_id/approved/embedding`。现行 migrations 权威 schema 中：`projects` 用 `workspace_id`（`20260920_0001_init.sql`，org_id 零引用）；`translation_memory` 无 tenant_id/approved/embedding 列，向量在 `tm_vectors(embedding vector(1024))` + HNSW（`20260919_0001_init.sql`）。Q1/Q3/Q4 已按真实列名改写，语义不变；$1/$2 用字面量替代。
+2. **索引漂移**: §3 期望的 `idx_projects_org_status_created` / `idx_tasks_org_status_created` / `idx_translation_memory_tenant_source` 在现行 migrations 中**不存在**（实际为 `idx_projects_workspace_id`、`idx_tasks_org_id`、`idx_tm_exact_match` 等）。归档记录的是**实际 plan**，若出现 Seq Scan / Sort 即暴露索引缺口，作为后续优化输入，不追认 §3 的期望 plan。
+3. **数据规模**: CI seed 为 10K projects / 100K tasks / 10K TM+向量，小于 §2 的 500K TM 基线；归档 latency 数字**不可**直接与 §3 的 <1ms 结论对比。§3 数字维持 Sprint 2 记录口径，本次归档补的是"原始 plan 可追溯"这一缺口。
+4. **运行时实证状态**: 归档步骤已交付进 CI；首个含本步骤的 run 产出 artifact 后，方为判据闭环。在本节登记时该 run 尚未发生（本机无 PG，无法本地预跑）——不预支结论。
+
+### §8.3 签批（T-23 增补）
+
+| 角色 | 姓名 | 签字日 | 结论 |
+|---|---|---|---|
+| DBA Lead | Hermes 代签 per DEC-008 | 2026-12-19 | ✅ CI 实证归档路线交付（SQL + CI 步骤 + artifact）；运行时实证待首个 CI run 产出 artifact 闭环 |
+
+> 代签依据: Sponsor 指令「推进到所有设计实施完毕后 release」+ 守门 #14 v3 永久代签。真人 DBA 到位后追溯签字覆盖。

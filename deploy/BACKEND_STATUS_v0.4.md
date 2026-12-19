@@ -1980,6 +1980,12 @@ liveness/readiness/startup 探针路径，回源码查该服务注册过的路�
 
 ### §4.1u 规格 ↔ 实现漂移清单（本轮核实，未修）
 
+> **收口进展（2026-12-19，Sprint 4 回填）**：本节为 v0.4 审计快照，下列项已收口——
+> ① POST /tasks 状态码分歧 → D-3 拍板统一 201（T-12 已落地）；
+> ② 错误码枚举漂移 → T-25 门禁扩展（proto↔openapi 集合一致性）+ T-11 例外表 31 条全登记补签 + 错误码表 v1.1 三方对齐注记；
+> ③ 4-bis / 5 行级归属与自助写 → D-1 拍板 A 案，**ADR-011 落地**（cats-rbac `check_user_row_access` + user-service handlers 接线 + 矩阵放开 User×User×Create/Update）。
+> 其余条目以 Sprint 4 WBS 跟踪为准。
+
 并行审计的第三份结果。**这一节与前面几节不同：前面是"门禁在骗自己"，
 这里是"规格和实现本来就在各说各话，而没有任何检查会响"。**
 
@@ -2851,3 +2857,55 @@ crate 内已有单测 `plain_user_cannot_create_users` 把这条钉住了，所�
 `{Extensions, Payload, RequestHead, Response, ResponseHead}`，**不含 `Request`** ——
 要命名这个返回类型就得给 user-service 加一条 `actix-http` dev-dependency。
 为省 6 行重复代码而加依赖不值得，最后直接内联。
+
+### §4.1t-3 v0.5 订正节（2026-12-19）🆕
+
+> **T-32 订正（Sprint 4 回填）**：§4.1t 第 3 条「反向缺口：生产注册了但零测试覆盖」是 v0.4 审计快照。
+> 本节按 2026-12-19 的 dev 合入树现状逐条订正；**原文不改写**（带日期的历史记录不改写），
+> 两者冲突处以本节为准。剩余缺口清单与 Sprint 4 WBS 工单 **T-26 / T-27 / T-28** 一一对齐。
+
+#### 现状基线（2026-12-19 已验证）
+
+1. **PR #26 已合入 dev**（merge commit `43fc995`，即当前 HEAD）：CI **35 pass / 2 skipping / 0 fail**。
+   下文所有「已有覆盖」的判断均以该合入树为准。
+2. **T-25 错误码门禁已扩展**：`deploy/scripts/lint-error-codes.py` 增加 proto↔openapi 集合一致性检查
+   （**27 == 27**，`--selftest` 4/4，真实门禁 exit 0）；双向例外表 `deploy/error-code-exceptions.yaml`
+   登记 **31** 条。错误码漂移从此有常设门禁，不再靠人肉对拍。
+3. **T-14 RBAC 行级归属已实施**：ADR-011 落盘
+   （`doc/02-基础设计/决策/CATs_ADR-011_User资源行级归属与自助写_v1.0.md`），`cats-rbac::check_user_row_access`
+   上线，权限矩阵放开 `User × User × Create/Update`。§4.1ad 的逐角色对拍表与 `e2e_t02.rs` 头注释里
+   「普通用户不能自助注册 / 改自己档案」的前提已随之变化。
+4. **T-38 game-localization-service 骨架已建**：`crates/game-localization-service` 含 godot / unity / unreal
+   三引擎适配器 + `tests/contract.rs` **18** 条契约测试，`game_locale_units` migration 落盘
+   （`crates/project-service/migrations/20261219_0001_game_locale_units.sql`）。骨架期 HTTP 面仅 healthz/readyz
+   占位端点（extract/inject 未开），覆盖验收以 §4.7 契约测试为准（WBS T-38）。
+
+#### 逐条订正（原 §4.1t-3 清单 → 现状）
+
+| 原清单条目（v0.4 快照） | 2026-12-19 现状 | 结论 |
+|---|---|---|
+| `worker-service` 3 条路由零请求级覆盖 | `tests/worker_routes.rs` **14** 条请求级用例：healthz / readyz 503 / tick 鉴权 401·403 矩阵 / 404 | ✅ 已消除 |
+| `report-service` 4 条路由零请求级覆盖 | `tests/report_routes.rs` 请求级覆盖（§4.1w 已记录），readyz 亦有用例 | ✅ 已消除 |
+| `asr` / `ocr` / `ingestion` / `subtitle` / `office-converter` / `render-writer` 各 1 条 `/healthz` 只有 smoke 宏 | 6 个 crate（实名 `*-service`）各有 `tests/healthz_route.rs`：`healthz_answers_200_with_standard_shape` + `unregistered_path_answers_404` | ✅ 已消除 |
+| `task-service` 7 条里 4 条无覆盖 | healthz / readyz / SSE（`/v1/tasks/{id}/events`）3 条已有请求级用例；**仍缺 4 条 CRUD 路由**（见下 T-27） | 🟡 缺口仍在 → **T-27** |
+| `audit-service` `/readyz` 无覆盖 | `tests/readyz.rs` 已有 **3** 条用例（2 条本地可跑 + 1 条真 PG 200 正路 `#[ignore]`）；RBAC read/ingest 另有 `rbac_audit_read.rs` **15** 条本地可跑用例。问题从「没有用例」转为「ignored 用例没有任何 CI job 执行」 | 🟡 转化 → **T-28** |
+
+**新增条目（v0.4 快照未列）**：`translation-core` 的 `/healthz` 在 `main.rs` 注册于独立线程/端口，
+而 `tests/` 只有 gRPC 用例（`grpc_rpc.rs` **8** 条）与 smoke 宏，**零请求级覆盖** → **T-26**。
+
+#### 剩余缺口清单（与工单对齐）
+
+| 工单 | 缺口 | 验收判据（WBS Sprint 4） | 优先级 |
+|---|---|---|---|
+| **T-26** | `translation-core` `/healthz` 请求级覆盖 | 测试形态设计（需 DB+gRPC）落盘 + 至少 1 条可跑用例；新增 ignored 须 T-16 基线登记 | P2 |
+| **T-27** | `task-service` 4 条 CRUD 路由：`POST /v1/tasks`、`GET /v1/tasks`、`GET /v1/tasks/{id}`、`PATCH /v1/tasks/{id}/status` | 4 条请求级用例本地可跑且绿 | P2 |
+| **T-28** | CI real-PG `run_suite` 缺 audit/task：`ci-rust-test.yaml` 现只跑 auth×2 / user / project / file / notification，**audit-service 与 task-service 的 ignored 用例没有任何 job 执行** | `run_suite` 增 `audit-service audit_db` / `task-service task_db`，CI 上这两个服务的 ignored 用例真实执行且通过 | **P0** |
+
+> **为什么 T-28 是 P0**：接线之前，audit/task 的「绿」只能意味着「没跑」—— §4.1t-3 当时不采信的
+> 「绿可能意味着没跑」的怀疑，在这两个服务上被证实。更尖锐的是：`task-service/tests/readyz.rs` 的
+> `#[ignore]` 注释写着「需要真 PostgreSQL（**CI 的 e2e (real PostgreSQL) job 会跑**）」，而 `run_suite`
+> 根本没有 task-service —— 该注释目前是空头承诺。CI 的 migration 步骤已改为全服务统一脚本，
+> 但 `run_suite` 尚未跟上；这与 §4.1q / §4.1t「本地全绿必须连 ignored 计数一起读」是同一个坑的执行侧一半。
+
+—— QA Lead（Hermes 代签 per DEC-008，Sponsor 指令批准）
+Sponsor 指令原文：「推进到所有设计实施完毕后release」

@@ -108,6 +108,11 @@ jobs:
           - service: cats-ai-gateway
             crate: cats-ai-gateway
             port: 8090
+          # 2026-12-19 补入（Sprint 4 T-38）：游戏本地化域骨架二进制。
+          # 端口 8098 —— 8095 已被 office-converter-service 占用。
+          - service: game-localization-service
+            crate: game-localization-service
+            port: 8098
     steps:
       - name: Checkout
         uses: actions/checkout@v4
