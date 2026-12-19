@@ -203,9 +203,11 @@ async fn st_business_flow_create_user_then_project_then_task() {
     db.apply_seed(cats_mock::db::tasks_from(std::slice::from_ref(&task)))
         .await
         .unwrap();
-    db.apply_seed(cats_mock::db::audit_events_from(std::slice::from_ref(&audit)))
-        .await
-        .unwrap();
+    db.apply_seed(cats_mock::db::audit_events_from(std::slice::from_ref(
+        &audit,
+    )))
+    .await
+    .unwrap();
 
     assert_eq!(db.row_count("users_credential"), 1);
     assert_eq!(db.row_count("project"), 1);

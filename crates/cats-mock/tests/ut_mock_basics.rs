@@ -32,8 +32,8 @@ use cats_mock::data::{
 };
 use cats_mock::db::{
     audit_events_default, audit_log_schema, in_memory, projects_default, projects_schema,
-    tasks_default, tasks_schema, users_default, users_schema, InMemoryDbFixture,
-    SchemaSet, SeedSet,
+    tasks_default, tasks_schema, users_default, users_schema, InMemoryDbFixture, SchemaSet,
+    SeedSet,
 };
 use cats_mock::http::{
     audit_routes, auth_routes, healthz_routes, project_routes, task_routes, user_routes, ErrorBody,
