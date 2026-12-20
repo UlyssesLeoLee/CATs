@@ -473,3 +473,25 @@ Sprint 2 DDD Review（`df6eed2`，50 commit 全过）本身在本区间内，其
 | 259 | `ea89ca3` | 2026-09-19 | 架构师(Mavis 接手 agent per DEC-008) | PMO Lead | commit | docs(mvp): 产品概述 v1.0 |
 | 260 | `e75ac5a` | 2026-08-19 | Claude | 架构师 Lead | commit | 新增 CATs 需求规格说明 v2.0，补齐 SaaS 化转型后的需求层缺口 |
 | 261 | `6866f8e` | 2026-08-18 | Claude | 架构师 Lead | commit | 补齐游戏本地化服务的接口契约与数据库表设计 |
+
+
+---
+
+## 收口附记（2026-12-20，v0.1.0 release 后追加，append-only）
+
+> 本记录为 2026-12-19 快照（评审范围至 43fc995）。P1 发现项的**最新状态**如下，原文不改写：
+>
+> - **R34-01 ✅ 已解决**：CI real-PG run_suite 已增 audit/task（8 库），e2e job 三轮全绿
+>   （run 50536775493 / 50537895084 / 50539257967）。
+> - **R34-03 ✅ 已消除**：合流后全树 `lint-compose.py` 复跑 **EXIT=0**（2026-12-20 父代理实测，
+>   含 game-localization adapters 合入后的代码）；CI compose lint 亦绿。崩溃场景未在最终代码复现。
+> - **R34-18 ✅ 已解决**：T-14 提交后 ignored 基线已 --update-baseline 重签（170 行登记），
+>   CI lint-ignored PASS。
+> - **R34-04 ✅ 已解决**：Sprint 3 复盘 PMO-020 在案，WBS T-24 已标 ✅。
+> - **R34-02 ⏳ 仍开放**：活文本「28 条」残留实测仍在（模块设计书 4 / 告警规则 3 / MVP 产品概述 1 /
+>   管理员手册 2，2026-12-20 git grep 复核）→ 转 Sprint 5 文档清理批处理。
+> - **R34-14（patch-id 去重）**：审计方法建议，已在清理提案中采纳。
+>
+> Sprint 4 终态：**WBS 21/22 收口**（T-22 部署顺延 Sprint 5）；**v0.1.0 已发布**（main 4780da4）。
+>
+> —— 架构师 Lead / QA Lead（Hermes 代签 per DEC-008，Sponsor 指令「完成后续所有推进」）
