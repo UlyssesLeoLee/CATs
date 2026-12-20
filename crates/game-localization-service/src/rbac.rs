@@ -8,6 +8,7 @@
 //! - GET（units/snapshot）→ Read：User 可读（行级归属由项目域 enforce）
 //! - POST（extract/inject/diff）→ Update：Sponsor 全权；普通 User 只读，
 //!   写操作 403（与「User: 自己的资源 Read」矩阵一致）
+//!
 //! 不新增 Resource 变体——避免动权限矩阵三方对齐。
 
 use actix_web::http::StatusCode;
