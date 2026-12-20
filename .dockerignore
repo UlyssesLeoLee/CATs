@@ -1,0 +1,18 @@
+# Docker build context 裁剪（Dockerfile.runtime 只 COPY Cargo.toml/lock/rust-toolchain/crates/proto）
+# 同时防止本地凭证/产物被送进 daemon（dist/.env.local 含 Vercel OIDC token）
+.git
+.github
+**/target
+**/node_modules
+**/dist
+**/.vercel
+**/.env
+**/.env.*
+apps
+doc
+deploy
+tests-e2e
+*.log
+*.md
+.idea
+.vscode
