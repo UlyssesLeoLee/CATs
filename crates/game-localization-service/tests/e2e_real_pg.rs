@@ -210,7 +210,7 @@ async fn diff_detects_change_add_orphan() {
     // dry-run diff（不落库）。设计书 §3：Godot unit_id = {ctx}/{msgid_hash}，
     // msgid 即身份（gettext 语义）——源文本编辑 = 新 unit_id（added）+ 旧单元 orphaned，
     // 故 PO 路径 changed≡0；changed 分支由下方 Unity 稳定 ID 路径覆盖。
-    // Start Game→Start Game!（added）、Brand New Entry（added）、Hello {PlayerName} 消失（orphaned）。
+    // V1 两条 msgid 均消失（Start Game 与 Hello）→ orphaned=2；V2 两条均新 id → added=2。
     let (s, v) = call_post!(
         app,
         "/v1/gameloc/diff",
@@ -219,7 +219,7 @@ async fn diff_detects_change_add_orphan() {
     assert_eq!(s, 200, "diff: {v}");
     assert_eq!(v["changed"].as_array().unwrap().len(), 0);
     assert_eq!(v["added"].as_array().unwrap().len(), 2);
-    assert_eq!(v["orphaned"].as_array().unwrap().len(), 1);
+    assert_eq!(v["orphaned"].as_array().unwrap().len(), 2);
 
     // diff 不落库：snapshot 仍是 V1 的 2 条。
     let (s, v) = call_get!(
@@ -242,14 +242,14 @@ async fn diff_detects_change_add_orphan() {
         &format!("/v1/gameloc/units?project_id={pid}&engine=godot&limit=100"),
     );
     assert_eq!(s, 200);
-    assert_eq!(v["count"], 3, "orphan 保留在表内（2 活跃 + 1 orphan）");
+    assert_eq!(v["count"], 4, "orphan 保留在表内（2 活跃 + 2 orphan）");
     let orphan_count = v["units"]
         .as_array()
         .unwrap()
         .iter()
         .filter(|u| !u["orphaned_at"].is_null())
         .count();
-    assert_eq!(orphan_count, 1);
+    assert_eq!(orphan_count, 2);
 
     // Unity 稳定 ID 路径（unity://{guid}#{m_Id}）：源文本编辑 unit_id 不变、
     // content_hash 变 → changed=1（设计书 §10.2 增量抽取的真正用例）。
