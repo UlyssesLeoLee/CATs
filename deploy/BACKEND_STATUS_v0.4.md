@@ -2909,3 +2909,20 @@ crate 内已有单测 `plain_user_cannot_create_users` 把这条钉住了，所�
 
 —— QA Lead（Hermes 代签 per DEC-008，Sponsor 指令批准）
 Sponsor 指令原文：「推进到所有设计实施完毕后release」
+
+#### v0.5 收口附记（2026-12-20，v0.1.0 release 后追加）
+
+> 上表「剩余缺口清单」为 2026-12-19 快照。**三条缺口已于 2026-12-20 全部收口**，本附记为最新权威状态：
+>
+> - **T-26 ✅**：translation-core `/healthz` 请求级用例落盘（1/0 绿）。
+> - **T-27 ✅**：task-service 4 条 CRUD 路由请求级覆盖 `tests/t27_routes.rs` **6/0 绿**（Guest 断言 401）。
+> - **T-28 ✅**：CI real-PG `run_suite` 已增 `audit-service audit_db` / `task-service task_db`，
+>   e2e (real PostgreSQL) job **三轮全绿**（run 50536775493 / 50537895084 / 50539257967，8 库）；
+>   过程中修复 task_db 三份 init 冲突根因（旧 schema 抢先建表 → POST 500，按 2026-10-03 先例停用旧 init）。
+>   `readyz.rs` 的「CI job 会跑」注释自此不再是空头承诺。
+>
+> Sprint 4 WBS **21/22 收口**（T-22 实施完成、部署按判据顺延 Sprint 5）；**v0.1.0 已发布**
+> （PR #27 → dev `bdf2e7d`；PR #28 dev → main `4780da4`；tag `v0.1.0`；main/dev/tag CI 全绿）。
+> 详见 `doc/05-其他/管理/CATs_ReleaseNotes_v0.1.0.md` 与 WBS Sprint 4 跟踪表。
+
+—— QA Lead（Hermes 代签 per DEC-008，Sponsor 指令「完成后续所有推进」）
