@@ -38,6 +38,23 @@ msgid "Brand New Entry"
 msgstr ""
 "#;
 
+/// Unity YAML 样例（与 contract.rs 同形）：m_Id 稳定 → unit_id 稳定，
+/// 源文本编辑走 changed 分支（设计书 §10.2 的真正用例）。
+const UNITY_YAML: &str = r#"%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_Name: UITextTable
+  m_Entries:
+  - m_Id: 1001
+    m_Localized: Hello World
+    m_Metadata:
+      m_Items: []
+  - m_Id: 1002
+    m_Localized: Press {0} to continue
+"#;
+
 fn database_url() -> String {
     std::env::var("DATABASE_URL")
         .expect("DATABASE_URL required for e2e_real_pg (real PG, project_db migrations applied)")
@@ -117,34 +134,45 @@ async fn extract_persist_units_snapshot_flow() {
     let app = app_with_pool!(pool);
 
     // 首次 extract：2 单元，全部 added，落库 2 条。
-    let (s, v) = call_post!(
+    let (s, ev) = call_post!(
         app,
         "/v1/gameloc/extract",
         json!({"project_id": pid, "engine": "godot", "content": PO_V1}),
     );
-    assert_eq!(s, 200, "extract: {v}");
-    assert_eq!(v["persisted"], 2);
-    assert_eq!(v["units"].as_array().unwrap().len(), 2);
-    assert_eq!(v["diff"]["added"].as_array().unwrap().len(), 2);
-    assert_eq!(v["diff"]["changed"].as_array().unwrap().len(), 0);
+    assert_eq!(s, 200, "extract: {ev}");
+    assert_eq!(ev["persisted"], 2);
+    assert_eq!(ev["units"].as_array().unwrap().len(), 2);
+    assert_eq!(ev["diff"]["added"].as_array().unwrap().len(), 2);
+    assert_eq!(ev["diff"]["changed"].as_array().unwrap().len(), 0);
 
-    // units 列表：2 条，unit_id 升序，无 orphan。
+    // units 列表：2 条，集合与 extract 一致（ORDER BY unit_id 走 PG collation，
+    // 不必然是字节序，故断言集合相等而非硬编码顺序）；无 orphan。
     let (s, v) = call_get!(
         app,
         &format!("/v1/gameloc/units?project_id={pid}&engine=godot"),
     );
     assert_eq!(s, 200, "units: {v}");
     assert_eq!(v["count"], 2);
-    let ids: Vec<&str> = v["units"]
+    let mut ids: Vec<String> = v["units"]
         .as_array()
         .unwrap()
         .iter()
-        .map(|u| u["unit_id"].as_str().unwrap())
+        .map(|u| u["unit_id"].as_str().unwrap().to_string())
         .collect();
-    let mut sorted = ids.clone();
-    sorted.sort();
-    assert_eq!(ids, sorted, "unit_id 升序");
-    assert!(v["units"][0]["orphaned_at"].is_null());
+    let mut expected: Vec<String> = ev["units"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|u| u["unit_id"].as_str().unwrap().to_string())
+        .collect();
+    ids.sort();
+    expected.sort();
+    assert_eq!(ids, expected, "units 集合与 extract 一致");
+    assert!(v["units"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .all(|u| u["orphaned_at"].is_null()));
 
     // snapshot：2 条 hash。
     let (s, v) = call_get!(
@@ -179,16 +207,18 @@ async fn diff_detects_change_add_orphan() {
     );
     assert_eq!(s, 200);
 
-    // dry-run diff（不落库）：Start Game→Start Game! (changed)，
-    // Hello {PlayerName} 消失 (orphaned)，Brand New Entry 新增 (added)。
+    // dry-run diff（不落库）。设计书 §3：Godot unit_id = {ctx}/{msgid_hash}，
+    // msgid 即身份（gettext 语义）——源文本编辑 = 新 unit_id（added）+ 旧单元 orphaned，
+    // 故 PO 路径 changed≡0；changed 分支由下方 Unity 稳定 ID 路径覆盖。
+    // Start Game→Start Game!（added）、Brand New Entry（added）、Hello {PlayerName} 消失（orphaned）。
     let (s, v) = call_post!(
         app,
         "/v1/gameloc/diff",
         json!({"project_id": pid, "engine": "godot", "content": PO_V2}),
     );
     assert_eq!(s, 200, "diff: {v}");
-    assert_eq!(v["changed"].as_array().unwrap().len(), 1);
-    assert_eq!(v["added"].as_array().unwrap().len(), 1);
+    assert_eq!(v["changed"].as_array().unwrap().len(), 0);
+    assert_eq!(v["added"].as_array().unwrap().len(), 2);
     assert_eq!(v["orphaned"].as_array().unwrap().len(), 1);
 
     // diff 不落库：snapshot 仍是 V1 的 2 条。
@@ -220,6 +250,25 @@ async fn diff_detects_change_add_orphan() {
         .filter(|u| !u["orphaned_at"].is_null())
         .count();
     assert_eq!(orphan_count, 1);
+
+    // Unity 稳定 ID 路径（unity://{guid}#{m_Id}）：源文本编辑 unit_id 不变、
+    // content_hash 变 → changed=1（设计书 §10.2 增量抽取的真正用例）。
+    let (s, _) = call_post!(
+        app,
+        "/v1/gameloc/extract",
+        json!({"project_id": pid, "engine": "unity", "content": UNITY_YAML, "unity_guid": "e2eguid001"}),
+    );
+    assert_eq!(s, 200);
+    let edited = UNITY_YAML.replace("m_Localized: Hello World", "m_Localized: Hello World!");
+    let (s, v) = call_post!(
+        app,
+        "/v1/gameloc/diff",
+        json!({"project_id": pid, "engine": "unity", "content": edited, "unity_guid": "e2eguid001"}),
+    );
+    assert_eq!(s, 200, "unity diff: {v}");
+    assert_eq!(v["changed"].as_array().unwrap().len(), 1);
+    assert_eq!(v["added"].as_array().unwrap().len(), 0);
+    assert_eq!(v["orphaned"].as_array().unwrap().len(), 0);
 }
 
 #[actix_web::test]
