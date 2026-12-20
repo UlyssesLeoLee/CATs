@@ -169,15 +169,15 @@ crates:
     count: 3
     entries:
       - file: "crates/game-localization-service/tests/e2e_real_pg.rs"
-        line: 113
+        line: 130
         reason: "e2e-needs-real-pg: requires DATABASE_URL (real PG, project_db migrations applied); run with -- --ignored"
         attr_reason: "e2e-needs-real-pg: requires DATABASE_URL (real PG, project_db migrations applied); run with -- --ignored"
       - file: "crates/game-localization-service/tests/e2e_real_pg.rs"
-        line: 169
+        line: 197
         reason: "e2e-needs-real-pg: requires DATABASE_URL (real PG, project_db migrations applied); run with -- --ignored"
         attr_reason: "e2e-needs-real-pg: requires DATABASE_URL (real PG, project_db migrations applied); run with -- --ignored"
       - file: "crates/game-localization-service/tests/e2e_real_pg.rs"
-        line: 226
+        line: 275
         reason: "e2e-needs-real-pg: requires DATABASE_URL (real PG, project_db migrations applied); run with -- --ignored"
         attr_reason: "e2e-needs-real-pg: requires DATABASE_URL (real PG, project_db migrations applied); run with -- --ignored"
   notification-service:
