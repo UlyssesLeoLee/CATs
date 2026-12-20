@@ -306,6 +306,8 @@ jobs:
           # 各自 readyz.rs 里那条「DB 可达 → 200」的 ignored 用例）。
           run_suite audit-service        audit_db
           run_suite task-service         task_db
+          # Sprint 5 T-41: gameloc Phase 2a (game_locale_units 挂载 project_db)
+          run_suite game-localization-service project_db  e2e_real_pg
           if [ -n "$failed" ]; then
             echo "### 以下 e2e suite 失败（串行跑完才汇总，不早停）:${failed}"
             exit 1

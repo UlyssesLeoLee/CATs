@@ -64,3 +64,13 @@
 | 版本 | 日期 | 作者 | 内容 |
 |------|------|------|------|
 | v1.0 | 2026-12-20 | PMO Lead（Hermes 代签 per DEC-008） | 创建：Sponsor「继续推进开发」→ 8 条工单（T-41~T-48）；范围来源逐条实证盘点 |
+| v1.0+1 | 2026-12-20 | PMO Lead（Hermes 代签 per DEC-008） | 追加 §6 执行实录：批 1-4 代码侧收口 + T-41 三项裁决登记 + 门禁实证 |
+
+## 6. 执行实录（append-only，2026-12-20）
+
+- **批 1（T-44/45/46）✅**：commit `88cb9d0`（含本 WBS 创建）。
+- **批 2（T-43）✅ 代码侧**：`crates/common/src/healthcheck.rs`（std-only TcpStream GET /healthz，3s 超时）+ 12 main 首行 `maybe_run` 旗标 + compose 12 healthcheck（CMD exec 形）。实证：cats-common healthcheck 单测 4/4 绿；lint-compose 19 规则 rc=0（规则 19：12/12 healthcheck）；lint-selfcheck **18 条变异自检全过**。
+- **批 3（T-42）✅ 代码侧**：`crates/task-service/migrations/20261220_0001_outbox_event.sql`（与 project_db 20260919:102 同形）+ `deploy/k3s/kafka/debezium-outbox-task-connector.json`（独立 slot/publication，topic.prefix=cats.outbox，路由 cats.outbox.<aggregate_type>）+ 集成文档 §8 append（旧 task_events_outbox 停用不迁移）。注册脚本已参数化 CONNECTOR_FILE，无需改。运行时注册仍属 T-47（需 k3s/Kafka）。
+- **批 4（T-41）✅ 代码侧**：gameloc 新增 db/models/rbac/handlers 四模块 + main 接线（DATABASE_URL fail-fast，lazy pool）；5 端点 extract/inject/units/snapshot/diff；IncrementalDiff 加 Serialize。裁决登记：① RBAC 映射 Resource::Project（GET→Read / POST→Update；Sponsor 全权、User 只读）——权限矩阵无独立 GameLoc 资源，不动矩阵；② 部署接线（compose/k8s/envoy 第 13 服务 + Dockerfile.runtime 第 13 binary）为 **Phase 2b 后续项**，本 Sprint 不含；③ task-service 写侧 outbox 事件发布为后续项（本 Sprint 只补表 + connector，与 project_db 现状对齐）。
+- **T-41 测试**：tests/routes.rs 10 条请求级（401/403/400/healthz/readyz-503，无需 PG）+ tests/e2e_real_pg.rs 3 条 ignored 真 PG 全链路（extract→units→snapshot→幂等/diff-orphan/inject 字节保持）；CI ci-rust-test.yaml run_suite 接 project_db；ignored-count 基线 61==61 PASS。
+- **门禁实证（批 2-4 后）**：lint-compose rc=0 / lint-error-codes rc=0（27==27，枚举外 0）/ lint-ignored-count rc=0（61==61）/ lint-selfcheck 18 条全过。
