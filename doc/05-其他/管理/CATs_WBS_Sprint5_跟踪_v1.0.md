@@ -74,3 +74,14 @@
 - **批 4（T-41）✅ 代码侧**：gameloc 新增 db/models/rbac/handlers 四模块 + main 接线（DATABASE_URL fail-fast，lazy pool）；5 端点 extract/inject/units/snapshot/diff；IncrementalDiff 加 Serialize。裁决登记：① RBAC 映射 Resource::Project（GET→Read / POST→Update；Sponsor 全权、User 只读）——权限矩阵无独立 GameLoc 资源，不动矩阵；② 部署接线（compose/k8s/envoy 第 13 服务 + Dockerfile.runtime 第 13 binary）为 **Phase 2b 后续项**，本 Sprint 不含；③ task-service 写侧 outbox 事件发布为后续项（本 Sprint 只补表 + connector，与 project_db 现状对齐）。
 - **T-41 测试**：tests/routes.rs 10 条请求级（401/403/400/healthz/readyz-503，无需 PG）+ tests/e2e_real_pg.rs 3 条 ignored 真 PG 全链路（extract→units→snapshot→幂等/diff-orphan/inject 字节保持）；CI ci-rust-test.yaml run_suite 接 project_db；ignored-count 基线 61==61 PASS。
 - **门禁实证（批 2-4 后）**：lint-compose rc=0 / lint-error-codes rc=0（27==27，枚举外 0）/ lint-ignored-count rc=0（61==61）/ lint-selfcheck 18 条全过。
+
+### 6.1 PR #32 CI 修复实录（2026-12-20，追加）
+
+| 轮次 | 红 | 根因 | 修复 commit |
+|---|---|---|---|
+| 1 | clippy ×3 平台 `doc list item without indentation` | rbac.rs 模块注释列表后紧跟无缩进段落行（clippy::doc_lazy_continuation） | `e2579b4` 补 `//!` 空行 |
+| 2 | e2e-real-pg：gameloc 2/3 fail | **测试期望错，非服务缺陷**：①units 顺序断言假设字节序，实际 ORDER BY 走 PG collation；②diff 期望 changed=1，但设计书 §3 Godot unit_id=`{ctx}/{msgid_hash}`——msgid 即身份（gettext 语义），源编辑=added+orphaned，PO 路径 changed≡0 | `9e328a8` 集合断言 + godot 期望 added=2/orphaned=1/changed=0 + **Unity 稳定 ID（guid#m_Id）路径补 changed=1 覆盖**（§10.2 真正用例） |
+| 2b | ignored-count 行号漂移 | e2e 编辑位移 `#[ignore]` 行 | `61c9c6a` 官方 --update-baseline 重生成 + reason 填充（61==61） |
+
+**教训登记**：e2e 期望必须以设计书契约为准（§3 unit_id 编码规则），不得以直觉假设「源编辑=changed」；Godot PO 的 changed 分支结构性恒 0，changed 语义由 Unity/Unreal 稳定 ID 引擎承载。
+
