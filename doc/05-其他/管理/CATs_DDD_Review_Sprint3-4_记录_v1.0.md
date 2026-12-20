@@ -495,3 +495,17 @@ Sprint 2 DDD Review（`df6eed2`，50 commit 全过）本身在本区间内，其
 > Sprint 4 终态：**WBS 21/22 收口**（T-22 部署顺延 Sprint 5）；**v0.1.0 已发布**（main 4780da4）。
 >
 > —— 架构师 Lead / QA Lead（Hermes 代签 per DEC-008，Sponsor 指令「完成后续所有推进」）
+
+---
+
+## 收口附记二（2026-12-20，Sprint 5 T-46，append-only）
+
+> 本节由 Sprint 5 T-46 追加：对 R34-08 / R34-09 / R34-10 三条 P2 发现逐条复核，**均予关闭**。原文零改动。
+
+| 发现 | 复核证据（2026-12-20 实测，HEAD 096e041 起） | 结论 |
+|------|----------------------------------------------|------|
+| R34-08（T-30 引用不存在的 e2e-mvp-full-flow.ps1） | `git grep -l e2e-mvp-full-flow` 全树**仅命中本记录文档自身**；S3 WBS 行 144 / S4 WBS 的 T-30 均为 lint-selfcheck 工单（判据见 S4 §1.3），无 ps1 引用；`e2e-test.ps1` 同样仅见于本文档 | **关闭**：复审误归属（脚本名属其他项目语境），T-30 实际交付 19 规则正反例已验收 |
+| R34-09（T-29/T-33 preview 前提与 HEAD 不符） | 实际 T-29 = lint-compose 规则 5 覆盖 k3s ConfigMap（✅ 2 份边缘配置）、T-33 = dev 推送 + CI 全绿（✅ PR #26 `43fc995`，35 pass/2 skip）；两工单均与 vercelserver/preview 无关 | **关闭**：发现所指工单号与 WBS 实际定义不符，前提不成立 |
+| R34-10（packages/tokens 未抽取） | `packages/tokens/{tokens.css,tokens.json,tokens.ts}` 已在库（T-36 交付，落码 `23ddf20`，晚于复审快照 9b97d6b..43fc995）；check:tokens 30 parity 绿 | **关闭**：复审快照过时，交付已存在 |
+
+> 仍开放项不变：R34-02（S5 T-44 本批清理）、R34-07/R34-15（S5 T-47/T-43）。R34-01/03/04/18 已解决（见附记一）。

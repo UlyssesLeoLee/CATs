@@ -256,7 +256,7 @@
 
 ## 5. 审计日志
 
-### 5.1 审计事件类型（28 条 snake_case 错误码 × 14 类业务事件）
+### 5.1 审计事件类型（27 条 snake_case 错误码 × 14 业务事件大类）
 
 **业务事件类型**：
 
@@ -449,7 +449,7 @@
 | 权限矩阵 v1.0 | `doc/05-其他/管理/CATs_权限矩阵_v1.0.md` | `03dbede` | 5 域 Lead + Sponsor + User 角色矩阵 |
 | cats-rbac README | `crates/cats-rbac/README.md` | `f417407` | RBAC 中间件代码层 + 代签机制 |
 | 接口设计书 v2.0+2 | `doc/03-详细设计/接口设计/CATs_接口设计书_v2.0.md` | `1f3c94d` | §3 9 服务 API + §6 端到端 |
-| 错误码表 v1.0.1 | `doc/05-其他/管理/CATs_错误码表_v1.0.1.md` | `a4d8b86` | 28 条 snake_case 错误码 |
+| 错误码表 v1.1 | `doc/05-其他/管理/CATs_错误码表_v1.1.md` | Sprint 4 T-21（2026-12-19） | 27 条 snake_case 错误码（三方对齐；v1.0.1 为 28 条） |
 | 告警规则 v1.0 | `doc/05-其他/可观测性/CATs_告警规则_v1.0.md` | `1d8926d` | 4 alertmanager rules |
 | 测试 Mock 项目设计书 v1.0 | `doc/02-基础设计/测试/CATs_测试Mock项目设计书_v1.0.md` | `2fc3d96` | §6 cats-mock 4 大模块 |
 
@@ -460,3 +460,4 @@
 | 版本 | 日期 | 修订人 | 修订内容 | 触发 |
 |---|---|---|---|---|
 | v1.0 | 2026-09-19 | 架构师(Mavis 接手 agent per DEC-008) | 初版：5 域 Lead + Sponsor + User 角色矩阵 + 项目/术语/用户/审计/配额/告警/SSO 7 章节 + 28 类审计事件 + 4 alertmanager rules + 5 已知缺口 + 6 条引用 git 实证 | V1.1-PLAN §2.1 Sprint 2 MVP 商业版落地 |
+| v1.0+1 | 2026-12-20 | 架构师 Lead（Hermes 代签 per DEC-008） | Sprint 5 T-44（R34-02）：错误码表引用 v1.0.1→v1.1、28 条→27 条（三方对齐）；其余内容零改动 |
