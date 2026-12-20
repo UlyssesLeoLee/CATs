@@ -168,3 +168,37 @@ curl -s http://localhost:8083/connectors/cats-outbox-connector/status   # RUNNIN
 | 后端域 Lead | Hermes 代签 per DEC-008 | 2026-12-19 | ✅ outbox 表盘点属实；task_events_outbox schema 分裂已登记 |
 
 > 代签依据: Sponsor 指令「推进到所有设计实施完毕后 release」+ 守门 #14 v3 永久代签。真人到位后追溯签字覆盖。
+
+---
+
+## §8 task_db 扩展（Sprint 5 T-42，2026-12-20，append-only）
+
+> 本节由 Sprint 5 T-42 追加，收口 §6 登记的「task_events_outbox schema 分裂」。原文零改动。
+
+### §8.1 统一后的形状
+
+- **task_db 补标准 outbox_event**：`crates/task-service/migrations/20261220_0001_outbox_event.sql`，与 project_db 权威形状（`20260919_0001_init.sql`）逐项同形：BIGSERIAL id + event_id UUID + aggregate_type/aggregate_id TEXT + event_type + payload JSONB + schema_version INT + created_at。
+- **旧 task_events_outbox（UUID id 版）维持停用**：随两份桩 init 失效，不复活、不做数据迁移（MVP 期无生产数据）。
+- **第二 connector**：`deploy/k3s/kafka/debezium-outbox-task-connector.json`（name `cats-outbox-task-connector`，dbname `task_db`，独立 slot `cats_outbox_task_slot` / publication `cats_outbox_task_publication`）。EventRouter 路由规则与 project_db 一致：`cats.outbox.<aggregate_type>`，两库 aggregate_type 取值不重叠即无 topic 冲突。
+
+### §8.2 注册（脚本已参数化，无需改脚本）
+
+```bash
+kubectl -n cats-data port-forward svc/cats-debezium-connect 8083:8083 &
+# project_db（原有）
+bash deploy/scripts/register-debezium-connector.sh
+# task_db（新增）
+CONNECTOR_FILE=deploy/k3s/kafka/debezium-outbox-task-connector.json \
+  bash deploy/scripts/register-debezium-connector.sh
+```
+
+CDC 前置同 §3：debezium 角色需 REPLICATION + task_db.outbox_event SELECT + task_db CREATE（filtered publication）。预建 topic 同 §3 步骤 5（auto-create=false）。
+
+### §8.3 仍开放（诚实登记）
+
+- **事件写侧未接线**：task-service 业务事务尚未同事务写 outbox_event（src 零 outbox 引用，2026-12-20 实测）；写侧接线与 gameloc Phase 2 同属后续开发项。
+- **运行时 e2e 仍待集群**（T-47，第三次顺延）：本机/CI 无 k3s/Kafka；manifest + 双 connector + 脚本就绪，集群到位即可跑 §5 流程（task_db 版把 INSERT 目标换为 task_db.outbox_event、topic 换为 cats.outbox.task）。
+
+| 版本 | 日期 | 修订者 | 内容 |
+|------|------|--------|------|
+| v1.0+1 | 2026-12-20 | 后端域 Lead（Hermes 代签 per DEC-008） | Sprint 5 T-42：§8 task_db 标准 outbox + 第二 connector；§6 schema 分裂缺口收口（代码部分） |

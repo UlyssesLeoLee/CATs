@@ -212,7 +212,7 @@ CATs（Computer-Assisted Translation Suite）是一套面向企业级翻译团�
 | 数据库设计书 v2.0 | `doc/03-详细设计/数据库设计/CATs_数据库设计书_v2.0.md` | — | 16 域 schema + pgvector TM 段 |
 | 画图 v1.0 | `doc/02-基础设计/架构设计/CATs_画图_v1.0.md` | `0b9cec6` | §1 系统总览图 + §3 部署架构图 |
 | 权限矩阵 v1.0 | `doc/05-其他/管理/CATs_权限矩阵_v1.0.md` | `03dbede` | RBAC + 5 域 Lead 角色 |
-| 错误码表 v1.0.1 | `doc/05-其他/管理/CATs_错误码表_v1.0.1.md` | `a4d8b86` | 28 条 snake_case 错误码 |
+| 错误码表 v1.1 | `doc/05-其他/管理/CATs_错误码表_v1.1.md` | Sprint 4 T-21（2026-12-19） | 27 条 snake_case 错误码（三方对齐；v1.0.1 为 28 条） |
 | cats-rbac README | `crates/cats-rbac/README.md` | `f417407` | RBAC 中间件代码层 |
 | 测试 Mock 项目设计书 v1.0 | `doc/02-基础设计/测试/CATs_测试Mock项目设计书_v1.0.md` | `2fc3d96` | §6 cats-mock 4 大模块 |
 | Sprint 1 复盘 v1.0 | `doc/05-其他/复盘纪要/CATs_Sprint1_复盘纪要_v1.0.md` | `40ae33a` | §3 Sprint 1 完成度 95% |
@@ -224,3 +224,4 @@ CATs（Computer-Assisted Translation Suite）是一套面向企业级翻译团�
 | 版本 | 日期 | 修订人 | 修订内容 | 触发 |
 |---|---|---|---|---|
 | v1.0 | 2026-09-19 | 架构师(Mavis 接手 agent per DEC-008) | 初版：elevator pitch + 5 核心特性 + 3 use case + 部署形态 SaaS/私有化/混合云 + 对标 Trados/MemoQ/OmegaT + 已知缺口 5 项 + 后续升版路径 v1.0→v2.0 + 10 条引用 git 实证 | V1.1-PLAN §2.1 Sprint 2 MVP 商业版落地 |
+| v1.0+1 | 2026-12-20 | 架构师 Lead（Hermes 代签 per DEC-008） | Sprint 5 T-44（R34-02）：错误码表引用 v1.0.1→v1.1、28 条→27 条（三方对齐）；其余内容零改动 |

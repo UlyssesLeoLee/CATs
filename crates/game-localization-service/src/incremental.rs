@@ -4,11 +4,13 @@
 
 use std::collections::BTreeMap;
 
+use serde::Serialize;
+
 use crate::domain::GameLocaleUnit;
 use crate::hash::content_hash;
 
-/// 增量比对结果。
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+/// 增量比对结果（Sprint 5 T-41 起随 extract/diff 响应序列化输出）。
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 pub struct IncrementalDiff {
     /// 新增 unit_id（上次快照没有）。
     pub added: Vec<String>,

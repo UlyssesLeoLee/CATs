@@ -5,7 +5,7 @@
 > **关联**：v1.2 排期（`V1.1-PLAN.md`）+ `CATs_WBS_Sprint3_跟踪_v1.0.md`（CATs-PMO-018）+ `deploy/BACKEND_STATUS_v0.4.md` + 守门 12 维
 > **版本**：v1.0
 > **创建日**：2026-12-19
-> **状态**：🟡 起草（待 6 角色 DDD Review 复审）
+> **状态**：✅ Sprint 4 收口（21/22 + T-22 ⏸；v0.1.0 已发布；矩阵 2026-12-20 对齐 per S5 T-45）
 > **密级**：仅社内
 > **作者**：PMO Lead（Ulysses 兼任一人公司 12 角色 PMO 槽位 / Hermes agent 代签 per DEC-008）
 
@@ -30,6 +30,7 @@
 | 版本 | 日期 | 修订者 | 修订内容 |
 |------|------|--------|----------|
 | v1.0 | 2026-12-19 | PMO Lead（Hermes agent 代签 per DEC-008） | 初版：dev 全域合流后的 Sprint 4 WBS（Sprint 3 遗留 15 条 + 新增 7 条 + Phase 0-4 + 待拍板 3 项） |
+| v1.0+1 | 2026-12-20 | PMO Lead（Hermes 代签 per DEC-008） | Sprint 5 T-45（复盘 A-9）：§2.2 状态矩阵 22 行回填收口状态 + commit；头部状态更新；§1.3 实证记载不变 |
 
 ---
 
@@ -185,28 +186,28 @@
 
 | WBS 编码 | 任务 | 责任 Lead | Phase | 状态 | commit hash |
 |----------|------|----------|-------|------|------------|
-| SRE.S4.T33 | dev 推送 + CI 9/9 绿 | SRE 平台 Lead | 0 | ⏳ 本轮已启动（push 待 D-6） | — |
-| PMO.S4.T24 | Sprint 3 复盘补做 | PMO Lead | 0 | ⚪ 未启动 | — |
-| DSN.S4.T25 | 错误码集合对齐 | 架构师 Lead | 1 | ⚪ 未启动 | — |
-| DSN.S4.T21 | 错误码表 v1.1 | 架构师 Lead | 1 | ⚪ 未启动 | — |
-| DSN.S4.T14 | 权限矩阵 ADR + RBAC | 架构师 Lead | 1 | 🟢 D-1 已拍板（S3 §5.1），实施未启动 | — |
-| DSN.S4.T31 | 「28 条」残留清理 | 架构师 Lead | 1 | ⚪ 未启动 | — |
-| TST.S4.T28 | real-PG run_suite 接线 | QA Lead | 2 | ⚪ 未启动 | — |
-| SRE.S4.T29 | 规则 5 覆盖 k3s | SRE 平台 Lead | 2 | ⚪ 未启动 | — |
-| SRE.S4.T30 | 规则 2–8 有效性断言 | SRE 平台 Lead | 2 | ⚪ 未启动 | — |
-| TST.S4.T27 | task-service 4 路由覆盖 | QA Lead | 2 | ⚪ 未启动 | — |
-| TST.S4.T26 | translation-core 覆盖 | QA Lead | 2 | ⚪ 未启动 | — |
-| TST.S4.T32 | v0.4 覆盖清单订正 | QA Lead | 2 | ⚪ 未启动 | — |
-| SRE.S4.T17 | k3s readiness | SRE 平台 Lead | 3 | ⚪ 未启动 | — |
-| TST.S4.T23 | EXPLAIN 真跑 | DBA Lead | 3 | ⚪ 未启动 | — |
-| TST.S4.T34 | cats-mock 五靶回归 | QA Lead | 3 | ⚪ 未启动 | — |
-| IMP.S4.T35 | 客户端 check 清零 + 构建 | Rust Lead | 3 | ⚪ 未启动 | — |
-| IMP.S4.T36 | packages/tokens 落地 | 前端 Lead | 3 | ⚪ 未启动 | — |
-| PMO.S4.T37 | OI-1 色板签字 | Sponsor | 0 | 🟢 D-4 已拍板 A（2026-12-19 Sponsor 指令批准） | — |
-| IMP.S4.T38 | game-localization 实现 | Rust Lead | 4 | 🟢 D-5 已拍板 A（2026-12-19 Sponsor 指令批准） | — |
-| PMO.S4.T20 | DDD 复审 + Lead 到位 | PMO Lead | 4 | ⚪ 未启动 | — |
-| SRE.S4.T22 | Kafka K3s 阶段二 | SRE 平台 Lead | 4 | ⚪ 未启动（可顺延 S5） | — |
-| PMO.S4.T40 | Sprint 4 复盘 + 清理提案 | PMO Lead | 4 | ⚪ 未启动 | — |
+| SRE.S4.T33 | dev 推送 + CI 9/9 绿 | SRE 平台 Lead | 0 | ✅ 完成（PR #26 合入 dev；CI 9/9 绿） | 43fc995 |
+| PMO.S4.T24 | Sprint 3 复盘补做 | PMO Lead | 0 | ✅ 完成（PMO-020 纪要 + Sponsor 5 项代签） | 23ddf20 |
+| DSN.S4.T25 | 错误码集合对齐 | 架构师 Lead | 1 | ✅ 完成（openapi 27==proto 27；Rust-only 16 登记例外表 31） | 23ddf20 |
+| DSN.S4.T21 | 错误码表 v1.1 | 架构师 Lead | 1 | ✅ 完成（错误码表 v1.1 升版 + lint 三方校验） | 23ddf20 |
+| DSN.S4.T14 | 权限矩阵 ADR + RBAC | 架构师 Lead | 1 | ✅ 完成（ADR-011 A 案 + check_user_row_access；rbac 21/0 + user 19/0） | 23ddf20 |
+| DSN.S4.T31 | 「28 条」残留清理 | 架构师 Lead | 1 | ✅ 完成（9f9a3e0）；活文本残留 R34-02 重开 → S5 T-44 | 9f9a3e0 |
+| TST.S4.T28 | real-PG run_suite 接线 | QA Lead | 2 | ✅ 完成（run_suite +audit/task；CI e2e 三轮绿） | bdf2e7d |
+| SRE.S4.T29 | 规则 5 覆盖 k3s | SRE 平台 Lead | 2 | ✅ 完成（规则 5 复用 envoy 发现；2 份边缘配置） | 23ddf20 |
+| SRE.S4.T30 | 规则 2–8 有效性断言 | SRE 平台 Lead | 2 | ✅ 完成（19 规则正反例 + 9 覆盖用例全 fake_green_confirmed） | 23ddf20 |
+| TST.S4.T27 | task-service 4 路由覆盖 | QA Lead | 2 | ✅ 完成（t27_routes 6/0 + e2e 5 ignored 接 CI） | bdf2e7d |
+| TST.S4.T26 | translation-core 覆盖 | QA Lead | 2 | ✅ 完成（healthz.rs + tests 1/0） | 23ddf20 |
+| TST.S4.T32 | v0.4 覆盖清单订正 | QA Lead | 2 | ✅ 完成（v0.5 订正 + 收口附记 PR #29） | 400eb44 |
+| SRE.S4.T17 | k3s readiness | SRE 平台 Lead | 3 | ✅ 完成（10 readinessProbe→/readyz；运行时实证待集群） | 23ddf20 |
+| TST.S4.T23 | EXPLAIN 真跑 | DBA Lead | 3 | ✅ 完成（v1.2 真跑 run 50539257967；7 计划全净） | bdf2e7d |
+| TST.S4.T34 | cats-mock 五靶回归 | QA Lead | 3 | ✅ 完成（207 pass/0 fail/5 ignored；报告 PR #30） | 282affe |
+| IMP.S4.T35 | 客户端 check 清零 + 构建 | Rust Lead | 3 | ✅ 完成（判据修订：Tauri 无 svelte-check；6 步 CI 绿） | bdf2e7d |
+| IMP.S4.T36 | packages/tokens 落地 | 前端 Lead | 3 | ✅ 完成（tokens 三件套 + check:tokens 30 parity） | 23ddf20 |
+| PMO.S4.T37 | OI-1 色板签字 | Sponsor | 0 | ✅ 完成（D-4=A；UI v1.4 OI-1 关闭） | 23ddf20 |
+| IMP.S4.T38 | game-localization 实现 | Rust Lead | 4 | ✅ 完成（骨架 18/0；Phase 2a → S5 T-41） | 23ddf20 |
+| PMO.S4.T20 | DDD 复审 + Lead 到位 | PMO Lead | 4 | ✅ 完成（PMO-022 复审 + 收口附记 PR #31） | 096e041 |
+| SRE.S4.T22 | Kafka K3s 阶段二 | SRE 平台 Lead | 4 | ⏸ 实施完成·部署顺延 S5（T-47；需 k3s/Kafka） | bdf2e7d |
+| PMO.S4.T40 | Sprint 4 复盘 + 清理提案 | PMO Lead | 4 | ✅ 完成（PMO-021 提案 + 附记 PR #31；清理待 Sponsor 确认） | 096e041 |
 
 ### 2.3 Sprint 4 明确不做（边界）
 
@@ -339,4 +340,3 @@
 - `doc/02-基础设计/UI/CATs_UI-UX设计书_v1.0.md`（v1.3 内容，§9 OI-1~OI-10）
 - `crates/cats-mock/docs/aci-integration.md`（ULYS-191 §4.3.2 + 风险 R-1~R-4）
 - `crates/cats-mock/tests/`（ULYS-135 五靶：ut_mock_basics / it_e2e_compose / st_regression / aci_integration / cats_mock_module_switch）
-- `.github/workflows/`（9 个 workflow，含 12-03 新增 ci-client.yaml）

@@ -1,50 +1,34 @@
-//! game-localization-service 服务壳（Sprint 4 T-38 骨架）。
+//! game-localization-service 启动入口（Sprint 4 T-38 骨架 → Sprint 5 T-41 Phase 2a）。
 //!
-//! 当前仅 healthz/readyz；extract/inject HTTP 端点与 project_db 持久化
-//! 在 Phase 2 接线（设计书 §8 API）。端口: GAMELOC_PORT（默认 8098；8095 已被 office-converter 占用）。
+//! 端口: GAMELOC_PORT (default 8098) / 绑定: GAMELOC_BIND_ADDR (default 0.0.0.0)。
+//! DB: DATABASE_URL 必填（fail-fast，同 task/project-service 模式），挂载 project_db。
+//! 健康检查: GET /healthz (liveness, 不查 DB) / GET /readyz (readiness, ping DB)。
+//! 业务路由: /v1/gameloc/{extract,inject,units,snapshot,diff}（见 handlers）。
 
-use actix_web::{web, App, HttpResponse, HttpServer};
-use cats_common::ReadyResponse;
-use serde::Serialize;
-
-/// 健康检查响应（各服务本地定义，形状全仓统一 —— cats_common 不导出此类型）
-#[derive(Serialize)]
-struct HealthResponse {
-    status: &'static str,
-    app: cats_common::AppMeta,
-}
-
-/// 响应形状 = 全仓统一后的唯一形状（per BACKEND_STATUS §4.1m，规则 10/12）：
-/// `{"status":"ok","app":{"name":...,"version":...}}`
-/// 用 env!("CARGO_PKG_NAME") 而非 AppMeta::current()（后者自报 cats-common）。
-async fn healthz() -> HttpResponse {
-    HttpResponse::Ok().json(HealthResponse {
-        status: "ok",
-        app: cats_common::AppMeta {
-            name: env!("CARGO_PKG_NAME").to_string(),
-            version: env!("CARGO_PKG_VERSION").to_string(),
-        },
-    })
-}
-
-async fn readyz() -> HttpResponse {
-    // 骨架阶段无外部依赖（DB/Kafka 接线在 Phase 2），启动即就绪。
-    HttpResponse::Ok().json(ReadyResponse::new(env!("CARGO_PKG_NAME"), true))
-}
+use actix_web::{web, App, HttpServer};
+use game_localization_service::db;
+use game_localization_service::handlers::{configure_app, AppState};
 
 #[actix_web::main]
 async fn main() -> std::io::Result<()> {
-    let port: u16 = std::env::var("GAMELOC_PORT")
+    // R34-15: binary 自检旗标（compose healthcheck 用，纯 std，不连 DB）。
+    let port = std::env::var("GAMELOC_PORT")
         .ok()
-        .and_then(|p| p.parse().ok())
+        .and_then(|s| s.parse::<u16>().ok())
         .unwrap_or(8098);
-    tracing::info!("game-localization-service listening on 0.0.0.0:{port}");
-    HttpServer::new(|| {
-        App::new()
-            .route("/healthz", web::get().to(healthz))
-            .route("/readyz", web::get().to(readyz))
-    })
-    .bind(("0.0.0.0", port))?
-    .run()
-    .await
+    cats_common::healthcheck::maybe_run("GAMELOC_PORT", &port.to_string());
+
+    cats_common::init_tracing();
+    let bind_addr = std::env::var("GAMELOC_BIND_ADDR").unwrap_or_else(|_| "0.0.0.0".to_string());
+    let database_url = std::env::var("DATABASE_URL")
+        .expect("DATABASE_URL required (project_db, game_locale_units 挂载; fail-fast per T-41)");
+    let pool = db::connect_lazy(&database_url).expect("DATABASE_URL invalid");
+    let state = web::Data::new(AppState::new(pool));
+
+    let bind = format!("{bind_addr}:{port}");
+    tracing::info!("game-localization-service listening on {bind}");
+    HttpServer::new(move || App::new().app_data(state.clone()).configure(configure_app))
+        .bind(&bind)?
+        .run()
+        .await
 }

@@ -25,6 +25,7 @@
 | 2.0 | 2026-08-18 | 架构师 | 全面重做：微服务内部分层、Tauri 客户端、Next.js 控制台、媒体管线各阶段、公共基础库设计，承接《CATs 微服务架构设计书 v1.0》§21 |
 | **2.1** | **2026-08-26** | **架构师 + Rust Lead + DBA** | **基线升级：PostgreSQL / Rust 引用统一引用 CATs_技术基线_v1.0 §1（PostgreSQL 18.6 + Rust 1.98.0 + pgvector 0.8.6）** |
 | **2.2** | **2026-09-01** | **架构师 Lead（Mavis 接手 agent per DEC-008）** | **M1-Sprint 1 服务特化升版（per 启动会决议 2 commit `1b27b2b`）**：§6 目的与范围 + §7 auth-service 模块结构（5 端点 + JWT 实物）+ §8 错误码引用（错误码表 v1.0 §3 28 条 + §4 端点矩阵 + REST→gRPC 映射）+ §9 模块结构定义（trait + DTO + AppError + config loader）+ §10 类图（Mermaid 3 块：auth / user / 共享 trait）+ §11 user-service 模块结构（4 端点 + cats-common 引用）+ §12 cats-common crate 结构 + §13 已知缺口 5 项；与决议 1 接口设计书 v2.0+1 同步升版（commit `0eb1e9f`） |
+| **2.2+1** | **2026-12-20** | **架构师 Lead（Hermes 代签 per DEC-008）** | **Sprint 5 T-44（R34-02）**：§8.1 / §10 类图映射 / §12 引用清单活文本「28 条」→ 27 条（错误码表 v1.1 §3.1.1 三方对齐）；历史修订行不改写 |
 
 ### 审批栏
 
@@ -516,7 +517,7 @@ pub trait AuditSink: Send + Sync {
 
 > **决议 2 显式要求**：本节是错误码表 v1.0 §6.2 的**引用终端**，必须**全文引用**错误码表 §3 错误码分类 + §4 端点错误码矩阵 + §5 审计事件类型映射。本节不重复定义错误码，仅做**引用 + auth-service 实物代码 cross-ref**。
 
-### 8.1 错误码分类 28 条（引用错误码表 v1.0 §3）
+### 8.1 错误码分类 27 条（引用错误码表 v1.1 §3；v1.0 为 28 条，Sprint 4 T-21/T-25 三方对齐后 27 条）
 
 | 类别 | 前缀 | 数量 | 引用章节 |
 |------|------|------|---------|
@@ -1081,7 +1082,7 @@ classDiagram
   - 抽象 `AuthService` / `UserService` trait（即使实物未实做，画"目标边界"）
   - 跨服务交互图（auth → user / auth → audit-service）
   - 异步事件流（auth → Kafka `audit.event` topic，per §12 计划）
-  - 错误码表 v1.0 全部 28 条 → 类图错误类型映射
+- 错误码表 v1.1 全 27 条 → 类图错误类型映射
 - DDD Review 阶段确认 T-07 类图 v1.0 是否覆盖 v2.2 §10 全部内容（M2 不重复造结构）
 
 ## 11. user-service 模块结构（Sprint 1 范围）
@@ -1226,7 +1227,7 @@ crates/common/
 
 ### 13.2 §8 错误码引用 v1.0，T-07 决议 10 升级 v1.0.1 时同步
 
-- 本文档 §8 引用错误码表 v1.0（commit `2146f53`）的 28 条错误枚举 + §4 端点矩阵 + §5 审计事件类型映射
+- 本文档 §8 引用错误码表 v1.1 的 27 条错误枚举（v1.0 commit `2146f53` 为 28 条；Sprint 4 T-21/T-25 三方对齐 27 条）+ §4 端点矩阵 + §5 审计事件类型映射
 - 错误码表 v1.0.1 升版（per决议 10）会新增：
   - §5.2 Kafka topic 名 + partition key 映射（per K3s 阶段二准备）
   - 修订后 OpenAPI enum / proto gRPC code / alertmanager rules

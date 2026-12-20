@@ -1,0 +1,31 @@
+{
+  "name": "cats-outbox-task-connector",
+  "config": {
+    "connector.class": "io.debezium.connector.postgresql.PostgresConnector",
+    "database.hostname": "cats-postgres-rw.cats-data.svc.cluster.local",
+    "database.port": "5432",
+    "database.user": "${env:DEBEZIUM_DB_USER}",
+    "database.password": "${env:DEBEZIUM_DB_PASSWORD}",
+    "database.dbname": "task_db",
+    "topic.prefix": "cats.outbox",
+    "plugin.name": "pgoutput",
+    "publication.name": "cats_outbox_task_publication",
+    "publication.autocreate.mode": "filtered",
+    "slot.name": "cats_outbox_task_slot",
+    "snapshot.mode": "no_data",
+    "table.include.list": "public.outbox_event",
+    "tombstones.on.delete": "false",
+    "transforms": "outbox",
+    "transforms.outbox.type": "io.debezium.transforms.outbox.EventRouter",
+    "transforms.outbox.table.field.event.id": "event_id",
+    "transforms.outbox.table.field.event.key": "aggregate_id",
+    "transforms.outbox.table.field.event.payload": "payload",
+    "transforms.outbox.table.expand.json.payload": "true",
+    "transforms.outbox.route.by.field": "aggregate_type",
+    "transforms.outbox.route.topic.replacement": "cats.outbox.${routedByValue}",
+    "transforms.outbox.table.fields.additional.placement": "event_type:header:event_type,schema_version:header:schema_version",
+    "key.converter": "org.apache.kafka.connect.storage.StringConverter",
+    "value.converter": "org.apache.kafka.connect.json.JsonConverter",
+    "value.converter.schemas.enable": "false"
+  }
+}
