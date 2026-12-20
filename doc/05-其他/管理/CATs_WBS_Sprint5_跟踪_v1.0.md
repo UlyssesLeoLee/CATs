@@ -65,6 +65,7 @@
 |------|------|------|------|
 | v1.0 | 2026-12-20 | PMO Lead（Hermes 代签 per DEC-008） | 创建：Sponsor「继续推进开发」→ 8 条工单（T-41~T-48）；范围来源逐条实证盘点 |
 | v1.0+1 | 2026-12-20 | PMO Lead（Hermes 代签 per DEC-008） | 追加 §6 执行实录：批 1-4 代码侧收口 + T-41 三项裁决登记 + 门禁实证 |
+| v1.0+2 | 2026-12-20 | PMO Lead（Hermes 代签 per DEC-008） | §6.1 补第三轮修复；§6.2 PR #32 全绿合入 dev（7bb3e9b）+ T-48 release 启动 |
 
 ## 6. 执行实录（append-only，2026-12-20）
 
@@ -82,6 +83,14 @@
 | 1 | clippy ×3 平台 `doc list item without indentation` | rbac.rs 模块注释列表后紧跟无缩进段落行（clippy::doc_lazy_continuation） | `e2579b4` 补 `//!` 空行 |
 | 2 | e2e-real-pg：gameloc 2/3 fail | **测试期望错，非服务缺陷**：①units 顺序断言假设字节序，实际 ORDER BY 走 PG collation；②diff 期望 changed=1，但设计书 §3 Godot unit_id=`{ctx}/{msgid_hash}`——msgid 即身份（gettext 语义），源编辑=added+orphaned，PO 路径 changed≡0 | `9e328a8` 集合断言 + godot 期望 added=2/orphaned=1/changed=0 + **Unity 稳定 ID（guid#m_Id）路径补 changed=1 覆盖**（§10.2 真正用例） |
 | 2b | ignored-count 行号漂移 | e2e 编辑位移 `#[ignore]` 行 | `61c9c6a` 官方 --update-baseline 重生成 + reason 填充（61==61） |
+| 3 | e2e orphaned 计数 | V1 两条 msgid 均消失 → orphaned=2（少数了一条） | `3f32608` orphaned=2、units 总数 4 |
 
 **教训登记**：e2e 期望必须以设计书契约为准（§3 unit_id 编码规则），不得以直觉假设「源编辑=changed」；Godot PO 的 changed 分支结构性恒 0，changed 语义由 Unity/Unreal 稳定 ID 引擎承载。
 
+
+### 6.2 收口实录（2026-12-20，追加）
+
+- **PR #32 全绿**：head `3f32608`，34 checks PASS / 0 FAIL（fmt / clippy×3 / deny / helm / build×3 / test×3 / e2e real-PG 9 库含 gameloc / docker×19）。
+- **合入 dev**：merge commit `7bb3e9b`（2026-12-20T10:29:41Z）；review 临时降 0 → 合 → 恢复 1（D-6 授权模式）；远端 `sync/sprint5-impl` 已删。
+- **T-48 启动**：`sync/sprint5-release` 自 dev `7bb3e9b`；复盘 CATs-PMO-024 + ReleaseNotes v0.2.0 落盘；PR → main → tag v0.2.0。
+- **T-47 顺延登记（第三次）**：需 k3s/Kafka；manifest/connector/注册脚本就绪。
