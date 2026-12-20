@@ -165,6 +165,21 @@ crates:
         line: 120
         reason: "需要真 PostgreSQL（CI 的 e2e (real PostgreSQL) job 会跑）"
         attr_reason: "需要真 PostgreSQL（CI 的 e2e (real PostgreSQL) job 会跑）"
+  game-localization-service:
+    count: 3
+    entries:
+      - file: "crates/game-localization-service/tests/e2e_real_pg.rs"
+        line: 130
+        reason: "e2e-needs-real-pg: requires DATABASE_URL (real PG, project_db migrations applied); run with -- --ignored"
+        attr_reason: "e2e-needs-real-pg: requires DATABASE_URL (real PG, project_db migrations applied); run with -- --ignored"
+      - file: "crates/game-localization-service/tests/e2e_real_pg.rs"
+        line: 197
+        reason: "e2e-needs-real-pg: requires DATABASE_URL (real PG, project_db migrations applied); run with -- --ignored"
+        attr_reason: "e2e-needs-real-pg: requires DATABASE_URL (real PG, project_db migrations applied); run with -- --ignored"
+      - file: "crates/game-localization-service/tests/e2e_real_pg.rs"
+        line: 275
+        reason: "e2e-needs-real-pg: requires DATABASE_URL (real PG, project_db migrations applied); run with -- --ignored"
+        attr_reason: "e2e-needs-real-pg: requires DATABASE_URL (real PG, project_db migrations applied); run with -- --ignored"
   notification-service:
     count: 7
     entries:

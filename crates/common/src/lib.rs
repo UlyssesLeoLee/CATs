@@ -16,6 +16,7 @@
 // 而真正在编译的服务（auth/user/project/task/report/bff/ai-gateway）
 // 各自内联了一套错误处理，没有共享类型。
 pub mod error;
+pub mod healthcheck;
 
 // 根路径 re-export。仓库里两种写法都在用:
 //   use cats_common::{CatsError, ErrorCode};              （audit/file/notification/…）

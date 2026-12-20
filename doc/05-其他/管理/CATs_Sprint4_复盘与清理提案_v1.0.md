@@ -268,3 +268,19 @@
 ---
 
 **文档结束（v1.0，2026-12-19）**
+
+
+---
+
+## 收口附记（2026-12-20，v0.1.0 release 后追加，append-only）
+
+> 本复盘为 2026-12-19 快照（基线 43fc995，当时 6 done / 14 未启动）。**终态已推进完毕**：
+> Sprint 4 WBS **21/22 收口**（T-22 实施完成、部署顺延 Sprint 5）；PR #27 合入 dev bdf2e7d，
+> PR #28 dev → main 4780da4，**v0.1.0 已发布**，main/dev/tag CI 全绿。
+>
+> **清理提案状态更新**：17 项提案仍待 Ulysses 逐项确认（只提案不删除原则不变）。
+> 其中 release 流程已顺手清除 3 条 sync 分支（不在原 17 项内）：
+> `sync/sprint4-impl-20261220`、`sync/t32-close-note`、`sync/t34-report`（均合入后删除，MAGOS 已释放）。
+> C3（claude/translation-automation-gaps-m10c85）仍因 open PR #3 缓删；E1 仍需主工作树先切换 checkout。
+>
+> —— PMO Lead（Hermes 代签 per DEC-008，Sponsor 指令「完成后续所有推进」）

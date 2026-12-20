@@ -51,6 +51,8 @@ impl Config {
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    // Sprint 5 T-43 (R34-15): compose healthcheck 自检旗标；必须在 tracing/DB 初始化之前。
+    cats_common::healthcheck::maybe_run("BIND_ADDR", "0.0.0.0:8080");
     cats_common::init_tracing();
     let cfg = Config::from_env();
 

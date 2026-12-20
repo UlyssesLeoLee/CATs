@@ -275,7 +275,7 @@ groups:
 | `db_pool_active` | gauge | service | DB 连接池活跃数 |
 | `db_query_duration_seconds` | histogram | service, query | DB 查询耗时（per §3.6 dependency_timeout 阈值） |
 
-> **注**: `error` 标签值必须枚举错误码表 v1.0 §3 全部 28 条 snake_case（per 接口设计书 v2.0+2 §3.5.4 反向引用 + §8.5 决议 10 同步）
+> **注**：`error` 标签值必须穷举错误码表 v1.1 §3 全 27 条 snake_case（v1.0 为 28 条，Sprint 4 T-25 三方对齐 27 条；per `doc/05-其他/管理/CATs_错误码表_v1.1.md`），不可自由命名（per 架构设计书 §21.4）。
 
 ### 4.4 通知渠道
 
@@ -362,9 +362,9 @@ inhibit_rules:
 - **建议**: T-07 9/27 截止时验证 16 域都 emit `error` 标签（per 接口设计书 v2.0+2 §6.1/§6.2）
 - **当前状态**: 0 阻塞本文档落地，留 T-07 实施时验证
 
-### 6.4 §3 4 条 rules 仅覆盖 28 条 错误码中的 4 条
+### 6.4 §3 4 条规则只覆盖 27 条错误码中 4 条
 
-- 错误码表 v1.0 §3 28 条错误码，§6.4 4 条告警 rules 仅覆盖 server_error / dependency_unavailable / rate_limited / invalid_credentials
+- 错误码表 v1.1 §3 27 条错误码；§6.4 4 条告警规则只覆盖 `translation_failed` / `tm_search_timeout` / `auth_failed` / `quota_exceeded` 4 条（per 错误码表 v1.1 §3 + 架构设计书 §21.4）。
 - 剩余 24 条 (invalid_request / invalid_token / token_expired / token_revoked / user_inactive / resource_not_found / username_conflict / email_conflict / 等) 暂未配置告警
 - **建议**: v1.1 升版时扩展（per §1.2 后续 v1.x 升版触发条件）
 - **当前状态**: 0 阻塞本文档落地（M1-Sprint 1 范围 4 条足够）
@@ -404,3 +404,11 @@ inhibit_rules:
 ---
 
 **文档结束（v1.0，2026-09-11）**
+
+---
+
+## 修订记录（append-only）
+
+| 日期 | 修订者 | 内容 |
+|---|---|---|
+| 2026-12-20 | 架构师 Lead（Hermes 代签 per DEC-008） | Sprint 5 T-44（R34-02）：§3 注 / §6.4 标题与正文活文本「28 条」→ 27 条（错误码表 v1.1 §3.1.1 三方对齐）；原文其余零改动 |

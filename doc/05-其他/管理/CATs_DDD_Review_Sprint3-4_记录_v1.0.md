@@ -473,3 +473,39 @@ Sprint 2 DDD Review（`df6eed2`，50 commit 全过）本身在本区间内，其
 | 259 | `ea89ca3` | 2026-09-19 | 架构师(Mavis 接手 agent per DEC-008) | PMO Lead | commit | docs(mvp): 产品概述 v1.0 |
 | 260 | `e75ac5a` | 2026-08-19 | Claude | 架构师 Lead | commit | 新增 CATs 需求规格说明 v2.0，补齐 SaaS 化转型后的需求层缺口 |
 | 261 | `6866f8e` | 2026-08-18 | Claude | 架构师 Lead | commit | 补齐游戏本地化服务的接口契约与数据库表设计 |
+
+
+---
+
+## 收口附记（2026-12-20，v0.1.0 release 后追加，append-only）
+
+> 本记录为 2026-12-19 快照（评审范围至 43fc995）。P1 发现项的**最新状态**如下，原文不改写：
+>
+> - **R34-01 ✅ 已解决**：CI real-PG run_suite 已增 audit/task（8 库），e2e job 三轮全绿
+>   （run 50536775493 / 50537895084 / 50539257967）。
+> - **R34-03 ✅ 已消除**：合流后全树 `lint-compose.py` 复跑 **EXIT=0**（2026-12-20 父代理实测，
+>   含 game-localization adapters 合入后的代码）；CI compose lint 亦绿。崩溃场景未在最终代码复现。
+> - **R34-18 ✅ 已解决**：T-14 提交后 ignored 基线已 --update-baseline 重签（170 行登记），
+>   CI lint-ignored PASS。
+> - **R34-04 ✅ 已解决**：Sprint 3 复盘 PMO-020 在案，WBS T-24 已标 ✅。
+> - **R34-02 ⏳ 仍开放**：活文本「28 条」残留实测仍在（模块设计书 4 / 告警规则 3 / MVP 产品概述 1 /
+>   管理员手册 2，2026-12-20 git grep 复核）→ 转 Sprint 5 文档清理批处理。
+> - **R34-14（patch-id 去重）**：审计方法建议，已在清理提案中采纳。
+>
+> Sprint 4 终态：**WBS 21/22 收口**（T-22 部署顺延 Sprint 5）；**v0.1.0 已发布**（main 4780da4）。
+>
+> —— 架构师 Lead / QA Lead（Hermes 代签 per DEC-008，Sponsor 指令「完成后续所有推进」）
+
+---
+
+## 收口附记二（2026-12-20，Sprint 5 T-46，append-only）
+
+> 本节由 Sprint 5 T-46 追加：对 R34-08 / R34-09 / R34-10 三条 P2 发现逐条复核，**均予关闭**。原文零改动。
+
+| 发现 | 复核证据（2026-12-20 实测，HEAD 096e041 起） | 结论 |
+|------|----------------------------------------------|------|
+| R34-08（T-30 引用不存在的 e2e-mvp-full-flow.ps1） | `git grep -l e2e-mvp-full-flow` 全树**仅命中本记录文档自身**；S3 WBS 行 144 / S4 WBS 的 T-30 均为 lint-selfcheck 工单（判据见 S4 §1.3），无 ps1 引用；`e2e-test.ps1` 同样仅见于本文档 | **关闭**：复审误归属（脚本名属其他项目语境），T-30 实际交付 19 规则正反例已验收 |
+| R34-09（T-29/T-33 preview 前提与 HEAD 不符） | 实际 T-29 = lint-compose 规则 5 覆盖 k3s ConfigMap（✅ 2 份边缘配置）、T-33 = dev 推送 + CI 全绿（✅ PR #26 `43fc995`，35 pass/2 skip）；两工单均与 vercelserver/preview 无关 | **关闭**：发现所指工单号与 WBS 实际定义不符，前提不成立 |
+| R34-10（packages/tokens 未抽取） | `packages/tokens/{tokens.css,tokens.json,tokens.ts}` 已在库（T-36 交付，落码 `23ddf20`，晚于复审快照 9b97d6b..43fc995）；check:tokens 30 parity 绿 | **关闭**：复审快照过时，交付已存在 |
+
+> 仍开放项不变：R34-02（S5 T-44 本批清理）、R34-07/R34-15（S5 T-47/T-43）。R34-01/03/04/18 已解决（见附记一）。
