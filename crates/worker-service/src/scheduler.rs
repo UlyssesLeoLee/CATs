@@ -1,9 +1,13 @@
 //! worker-service 周期调度器
 //!
 //! 每 30s 扫一次 `tasks WHERE status='pending'`,对每条:
-//! 1. UPDATE status='in_progress'
+//! 1. UPDATE status='running'
 //! 2. 委托 translation-core (MVP 简化: 写日志 + 立即标 status='completed')
-//! 3. 失败 → status='qa_blocked' + 写 audit log
+//! 3. 失败 → status='failed' + 写 audit log
+//!
+//! 状态字面量以 task-service 迁移 `tasks_status_check` 为权威:
+//! pending|running|completed|failed|cancelled。历史上这里写过
+//! 'in_progress'/'qa_blocked',不在约束集内,claim 一执行就违反约束。
 //!
 //! 真连 translation-core 留 Sprint 3(需要 translation-core gRPC server 落地)。
 
@@ -15,9 +19,9 @@ use uuid::Uuid;
 /// 一次扫描最大处理任务数 (防止雪崩)
 const BATCH_SIZE: i64 = 50;
 
-/// 抢占 SQL: pending → in_progress, 配合 SKIP LOCKED 防多 worker 重复抢占
+/// 抢占 SQL: pending → running, 配合 SKIP LOCKED 防多 worker 重复抢占
 const CLAIM_SQL: &str = r#"UPDATE tasks
-           SET status = 'in_progress', updated_at = now()
+           SET status = 'running', updated_at = now()
            WHERE id IN (
                SELECT id FROM tasks
                WHERE status = 'pending'
@@ -31,9 +35,9 @@ const CLAIM_SQL: &str = r#"UPDATE tasks
 const COMPLETE_SQL: &str =
     r#"UPDATE tasks SET status = 'completed', updated_at = now() WHERE id = $1"#;
 
-/// 派发失败回写: → qa_blocked
-const QA_BLOCKED_SQL: &str =
-    r#"UPDATE tasks SET status = 'qa_blocked', updated_at = now() WHERE id = $1"#;
+/// 派发失败回写: → failed
+const FAILED_SQL: &str =
+    r#"UPDATE tasks SET status = 'failed', updated_at = now() WHERE id = $1"#;
 
 pub async fn run_scheduler_loop(pool: PgPool) {
     info!("worker-service scheduler started");
@@ -46,7 +50,7 @@ pub async fn run_scheduler_loop(pool: PgPool) {
 }
 
 pub async fn tick(pool: &PgPool) -> Result<(), CatsError> {
-    // 1. 抢占: 把一批 pending → in_progress (避免多 worker 抢同一行)
+    // 1. 抢占: 把一批 pending → running (避免多 worker 抢同一行)
     let claimed: Vec<(Uuid, Uuid)> = sqlx::query_as(CLAIM_SQL)
         .bind(BATCH_SIZE)
         .fetch_all(pool)
@@ -64,8 +68,8 @@ pub async fn tick(pool: &PgPool) -> Result<(), CatsError> {
             Ok(()) => {}
             Err(e) => {
                 warn!(task_id = %task_id, error = ?e, "dispatch failed");
-                if let Err(e2) = mark_qa_blocked(pool, task_id).await {
-                    error!(task_id = %task_id, error = ?e2, "mark qa_blocked failed");
+                if let Err(e2) = mark_failed(pool, task_id).await {
+                    error!(task_id = %task_id, error = ?e2, "mark failed failed");
                 }
             }
         }
@@ -86,13 +90,13 @@ async fn dispatch_one(pool: &PgPool, task_id: Uuid) -> Result<(), CatsError> {
     Ok(())
 }
 
-async fn mark_qa_blocked(pool: &PgPool, task_id: Uuid) -> Result<(), CatsError> {
-    sqlx::query(QA_BLOCKED_SQL)
+async fn mark_failed(pool: &PgPool, task_id: Uuid) -> Result<(), CatsError> {
+    sqlx::query(FAILED_SQL)
         .bind(task_id)
         .execute(pool)
         .await
         .map_err(|e| {
-            CatsError::business(ErrorCode::InternalError, format!("qa_blocked fail: {e}"))
+            CatsError::business(ErrorCode::InternalError, format!("mark failed: {e}"))
         })?;
     Ok(())
 }
@@ -105,7 +109,7 @@ mod tests {
     /// - `BATCH_SIZE` 上限契约 (防雪崩)，下面是**编译期**断言
     /// - 抢占 SQL / 状态回写 SQL 的字面契约 (列名 + 状态字面量 + SKIP LOCKED)
     ///
-    /// 说明: `tick` / `dispatch_one` / `mark_qa_blocked` 本身需要活的 PostgreSQL
+    /// 说明: `tick` / `dispatch_one` / `mark_failed` 本身需要活的 PostgreSQL
     /// (sqlx 运行时校验 + 真实行锁语义), **本模块没有 DB 集成测试覆盖**。
     /// 抢占→派发→回写的行为级验证留 e2e-real-pg 阶段。
     ///
@@ -139,8 +143,8 @@ mod tests {
             "claim must filter pending"
         );
         assert!(
-            sql.contains("status = 'in_progress'"),
-            "claim must set in_progress"
+            sql.contains("status = 'running'"),
+            "claim must set running (tasks_status_check 权威集)"
         );
     }
 
@@ -151,8 +155,8 @@ mod tests {
     }
 
     #[test]
-    fn qa_blocked_sql_marks_qa_blocked() {
-        assert!(QA_BLOCKED_SQL.contains("status = 'qa_blocked'"));
-        assert!(QA_BLOCKED_SQL.contains("updated_at = now()"));
+    fn failed_sql_marks_failed() {
+        assert!(FAILED_SQL.contains("status = 'failed'"));
+        assert!(FAILED_SQL.contains("updated_at = now()"));
     }
 }
