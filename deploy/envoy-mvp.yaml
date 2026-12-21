@@ -33,7 +33,7 @@ static_resources:
                       typed_per_filter_config:
                         envoy.filters.http.cors:
                           "@type": type.googleapis.com/envoy.extensions.filters.http.cors.v3.CorsPolicy
-                          allow_origins:
+                          allow_origin_string_match:
                             - exact: "https://cats-client.vercel.app"
                             - exact: "http://localhost:5173"
                             - exact: "http://localhost:4173"
@@ -41,8 +41,12 @@ static_resources:
                           allow_headers: "authorization, content-type"
                           max_age: "3600"
                       routes:
-                        # 注意每条路由都带 request_headers_to_remove ——
-                        # 剥离客户端自带的身份头，让下游只能看到 envoy 注入的值。
+                        # 2026-12-20 修正: JWT 保护路由**不再**带 request_headers_to_remove。
+                        # router 阶段的剥离发生在 jwt_authn 注入之后，会把 envoy 自己注入的
+                        # x-cats-user-id/x-cats-roles 一并剥掉 → 下游一律 401。
+                        # 防伪造由 jwt_authn claim_to_headers 的 setCopy 覆盖语义保证
+                        # （客户端同名头会被验签后的 claim 值覆盖）。
+                        # /v1/auth/ 与 /healthz 仍保留剥离（它们不需要身份头）。
                         - match: { prefix: "/v1/auth/" }
                           route: { cluster: auth_service }
                           request_headers_to_remove: ["x-cats-user-id", "x-cats-roles"]
@@ -51,25 +55,18 @@ static_resources:
                         # auth-service 根本没注册 /v1/users，所有流量到那儿必 404。
                         - match: { prefix: "/v1/users" }
                           route: { cluster: user_service }
-                          request_headers_to_remove: ["x-cats-user-id", "x-cats-roles"]
                         - match: { prefix: "/v1/projects" }
                           route: { cluster: project_service }
-                          request_headers_to_remove: ["x-cats-user-id", "x-cats-roles"]
                         - match: { prefix: "/v1/tasks" }
                           route: { cluster: task_service }
-                          request_headers_to_remove: ["x-cats-user-id", "x-cats-roles"]
                         - match: { prefix: "/v1/files" }
                           route: { cluster: file_service }
-                          request_headers_to_remove: ["x-cats-user-id", "x-cats-roles"]
                         - match: { prefix: "/v1/notifications" }
                           route: { cluster: notification_service }
-                          request_headers_to_remove: ["x-cats-user-id", "x-cats-roles"]
                         - match: { prefix: "/v1/reports" }
                           route: { cluster: report_service }
-                          request_headers_to_remove: ["x-cats-user-id", "x-cats-roles"]
                         - match: { prefix: "/v1/audit-logs" }
                           route: { cluster: audit_service }
-                          request_headers_to_remove: ["x-cats-user-id", "x-cats-roles"]
                         - match: { prefix: "/healthz" }
                           direct_response: { status: 200, body: { inline_string: "ok" } }
                           request_headers_to_remove: ["x-cats-user-id", "x-cats-roles"]
@@ -86,20 +83,22 @@ static_resources:
                     typed_config:
                       "@type": type.googleapis.com/envoy.extensions.filters.http.jwt_authn.v3.JwtAuthentication
                       providers:
-                        - name: cats_auth
+                        # 2026-12-20 修正: providers 是 map<string, JwtProvider>，
+                        # 原本写成数组（- name: cats_auth）→ envoy 启动即
+                        # "unexpected character '['; expected '{'"，栈从未起来。
+                        cats_auth:
                           # **刻意不配 issuer / audiences**：
                           # auth-service 签发的 Claims 里既没有 `iss` 也没有 `aud`
                           # （只有 sub/username/exp/iat/jti/token_type/roles/roles_csv），
                           # 配上去会让**每一个**请求都因 issuer/audience 不匹配被拒。
                           # 这里靠 HS256 签名本身保证"只能是我们签的"。
-                          jwks:
-                            inline_jwks:
-                              keys:
-                                - kty: oct
-                                  kid: cats-hs256
-                                  # 占位符：由 compose 启动时用 JWT_SECRET 的 base64url 替换。
-                                  # 密钥**不进版本库**（per 仓库安全约束：凭据不硬编码）。
-                                  k: "__CATS_JWT_KEY_B64URL__"
+                          # 2026-12-20 修正: envoy 1.31 的 JwtProvider 没有 jwks.inline_jwks
+                          # 字段；本地 JWKS 走 local_jwks.inline_string（JWKS JSON 原文）。
+                          # 占位符：由 compose 启动时用 JWT_SECRET 的 base64url 替换。
+                          # 密钥**不进版本库**（per 仓库安全约束：凭据不硬编码）。
+                          local_jwks:
+                            inline_string: |
+                              {"keys":[{"kty":"oct","kid":"cats-hs256","alg":"HS256","k":"__CATS_JWT_KEY_B64URL__"}]}
                           forward: true
                           claim_to_headers:
                             # sub 是字符串 → 原样拷贝。
@@ -116,7 +115,10 @@ static_resources:
                         # 认证类端点自身不能要求 JWT，否则无法登录。
                         - match: { prefix: "/v1/auth/" }
                         - match: { prefix: "/v1/" }
-                          requires: any
+                          # 2026-12-20 修正: 原本 `requires: any` 不是合法 proto。
+                          # JwtRequirement 在 requires 内层；单 provider 直接指名。
+                          requires:
+                            provider_name: cats_auth
                   # router filter 必须带 typed_config，否则 Envoy 启动即失败：
                   #   error initializing config '/etc/envoy/envoy.yaml':
                   #   Didn't find a registered implementation for
