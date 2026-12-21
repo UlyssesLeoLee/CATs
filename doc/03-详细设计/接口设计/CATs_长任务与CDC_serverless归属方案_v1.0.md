@@ -135,9 +135,11 @@ vercel.com/docs/schedules/cron-jobs/usage-and-pricing（2026-12-21 抓取）。
   `task.status_changed`，信封与 `apps/cats-serverless` 已生产验证写法逐字段对齐；
   状态未变/终态拒绝不发事件）。新增信封单元测试 2 条。
 - **P2 已实施**（同分支）：`crates/worker-service/src/outbox_relay.rs` 轮询 relay——
-  传输选 **Kafka REST Proxy v2 HTTP produce**（与 audit/notification consumer 既定
-  集成模式一致，不引 rdkafka，规避 cmake/librdkafka 负担）；`KAFKA_REST_URL` 未设
-  降级 30s no-op（同消费端约定）；wire 形状与 EventRouter 逐字段对齐
+  传输选 **Kafka REST Proxy v3 records API HTTP produce**（与 audit/notification
+  consumer 同 REST 集成模式，不引 rdkafka，规避 cmake/librdkafka 负担；初版用 v2
+  JSON embed，本地真 broker e2e 实测 422 "Unrecognized field: headers"——v2 不支持
+  headers，遂切 v3，单条 produce + cluster 发现 + headers base64）；`KAFKA_REST_URL`
+  未设降级 30s no-op（同消费端约定）；wire 形状与 EventRouter 逐字段对齐
   （topic `cats.outbox.<aggregate_type>`、key=aggregate_id、value=payload 展开、
   headers=event_id/event_type/schema_version），下游消费者无感切换生产者。
   认领语义：事务内 `FOR UPDATE SKIP LOCKED` → produce → 标记 `processed_at` →
@@ -147,9 +149,12 @@ vercel.com/docs/schedules/cron-jobs/usage-and-pricing（2026-12-21 抓取）。
   此列，两路径可共存；不用 id 游标——BIGSERIAL 分配序 ≠ 提交序会漏行）。
   已应用本地 task_db 与 Neon task_db。
 - **验证**：`cargo test -p task-service -p worker-service`（rustc 1.98.0，与 CI 同版）
-  **85 passed / 0 failed / 6 ignored / 0 warnings**（含 relay 路由/wire 形状单测 3 条）。
-  运行时 e2e 见 PR 描述（Linux 容器内真 worker 二进制 → REST Proxy → Kafka topic
-  `cats.outbox.task` → console-consumer 断言 key/value/headers + processed_at 标记）。
+  **85 passed / 0 failed / 6 ignored / 0 warnings**（含 relay 路由/wire 形状单测 3 条；
+  v3 修正后 worker-service 27 = 24 + 3 复跑全绿）。运行时 e2e 已通过：Linux 容器内
+  真 worker 二进制 → REST Proxy v3 → Kafka topic `cats.outbox.task` →
+  console-consumer 断言 headers（event_id/event_type/schema_version）+
+  key=aggregate_id + value=payload 展开 + `processed_at` 标记，逐字段与 EventRouter
+  对齐（2026-12-21 本地 compose 栈实测）。
 - **D3 登记**：translation-core gRPC 常驻边界维持 §3 结论，本分支不动。
 
 ## 审批栏
@@ -166,3 +171,4 @@ vercel.com/docs/schedules/cron-jobs/usage-and-pricing（2026-12-21 抓取）。
 |------|------|--------|------|
 | v1.0 | 2026-12-21 | Hermes 代签 per DEC-008 | 首版提案：约束查证 + 三选项 + 推荐 A + 分阶段计划 |
 | v1.0 | 2026-12-21 | Hermes 代签 per DEC-008 | §7 实施记录：用户授权按推荐定案，P1/P2 落地（outbox 写侧 + REST Proxy relay），85 测试绿 |
+| v1.0 | 2026-12-21 | Hermes 代签 per DEC-008 | §7 修正：relay 传输 v2→v3（真 broker e2e 实测 v2 不支持 headers）；e2e 全链路通过 |

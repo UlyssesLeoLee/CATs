@@ -24,9 +24,10 @@ tracing.workspace     = true
 serde.workspace       = true
 serde_json.workspace  = true
 sqlx.workspace        = true
-# outbox relay 经 Kafka REST Proxy v2 HTTP produce（与 audit-service consumer 同模式，
-# 不引 rdkafka；per 归属方案 v1.0 §4 P2）
+# outbox relay 经 Kafka REST Proxy v3 HTTP produce（与 audit-service consumer 同 REST
+# 集成模式，不引 rdkafka；v3 支持 headers，v2 JSON embed 不支持；per 归属方案 v1.0 §4 P2）
 reqwest.workspace     = true
+base64.workspace      = true
 uuid = { version = "1", features = ["v4", "serde"] }
 # 暂未挂接 gRPC 契约（M1 阶段按需引入）
 

@@ -2,23 +2,28 @@
 //!
 //! 引用: doc/03-详细设计/接口设计/CATs_长任务与CDC_serverless归属方案_v1.0.md §4 P2
 //! 引用: doc/03-详细设计/接口设计/CATs_Debezium_outbox集成_v1.0.md §1/§4（EventRouter wire 形状）
-//! 引用: crates/audit-service/src/consumer.rs（Kafka REST Proxy v2 既定集成模式）
+//! 引用: crates/audit-service/src/consumer.rs（Kafka REST Proxy HTTP 既定集成模式）
 //!
 //! 设计要点:
 //! - 不依赖 rdkafka（per audit-service 同款理由: cmake/librdkafka 系统库负担）;
-//!   经 Kafka REST Proxy v2 HTTP produce，env `KAFKA_REST_URL` 与消费端同约定。
+//!   经 Kafka REST Proxy **v3** HTTP produce，env `KAFKA_REST_URL` 与消费端同约定。
+//!   选 v3 而非 v2: v2 JSON embed 不接受 headers 字段（cp-kafka-rest 7.7.1 实测
+//!   422 "Unrecognized field: headers"），而 EventRouter wire 形状含
+//!   event_id/event_type/schema_version headers，v3 records API 原生支持。
 //! - `KAFKA_REST_URL` 未设 → 30s 心跳 no-op（与 audit/notification consumer 同款降级，
 //!   允许无 broker 环境运行；调度循环不受影响）。
 //! - wire 形状与 EventRouter 逐字段对齐，下游消费者无感切换生产者:
-//!   topic = `cats.outbox.<aggregate_type>`，key = aggregate_id，
-//!   value = payload JSONB 展开（非整行 envelope），
-//!   headers = event_id / event_type / schema_version。
-//! - 至少一次: 事务内 `FOR UPDATE SKIP LOCKED` 认领 → produce → 标记 processed_at
-//!   → commit。produce 失败回滚（行保持未投递）；produce 成功但 commit 前崩溃
-//!   → 重投，消费端按 event_id 幂等去重（per outbox 语义 §1）。
+//!   topic = `cats.outbox.<aggregate_type>`，key = aggregate_id（STRING），
+//!   value = payload JSONB 展开（JSON，非整行 envelope），
+//!   headers = event_id / event_type / schema_version（v3 约定 base64 值）。
+//! - 至少一次: 事务内 `FOR UPDATE SKIP LOCKED` 认领 → 逐条 produce → 标记
+//!   processed_at → commit。produce 失败回滚（行保持未投递）；produce 成功但
+//!   commit 前崩溃 / 批内部分成功后失败 → 重投，消费端按 event_id 幂等去重
+//!   （per outbox 语义 §1）。
 //! - 不用 id 游标: BIGSERIAL 分配序 ≠ 提交序，游标会漏晚提交的低 id 行
 //!   （见 migrations/20261221_0002_outbox_processed_at.sql 注释）。
 
+use base64::Engine;
 use serde_json::{json, Value};
 use sqlx::postgres::PgPool;
 use sqlx::types::Json;
@@ -76,35 +81,59 @@ pub struct OutboxRow {
     pub schema_version: i32,
 }
 
-/// 构造 REST Proxy v2 produce 请求体（同 aggregate_type 一批）
-///
-/// Content-Type 须为 `application/vnd.kafka.json.v2+json`（调用方负责）。
-/// headers 值按 v2 JSON embed 约定为字符串。
-pub fn produce_body(rows: &[OutboxRow]) -> Value {
-    let records: Vec<Value> = rows
-        .iter()
-        .map(|r| {
-            json!({
-                "key": r.aggregate_id,
-                "value": r.payload.0,
-                "headers": [
-                    {"key": "event_id", "value": r.event_id.to_string()},
-                    {"key": "event_type", "value": r.event_type},
-                    {"key": "schema_version", "value": r.schema_version.to_string()},
-                ],
-            })
-        })
-        .collect();
-    json!({ "records": records })
+/// header 值按 v3 records API 约定 base64 编码
+fn b64(s: &str) -> String {
+    base64::engine::general_purpose::STANDARD.encode(s.as_bytes())
 }
 
-/// 认领一批 → produce → 标记。返回本批投递行数。
+/// 构造 REST Proxy v3 单条 produce 请求体
+///
+/// POST /v3/clusters/{cluster_id}/topics/{topic}/records，
+/// Content-Type: application/json（调用方负责）。
+/// key=STRING(aggregate_id)，value=JSON(payload 展开)，
+/// headers=event_id/event_type/schema_version（base64 值，与 EventRouter 对齐）。
+pub fn record_body(r: &OutboxRow) -> Value {
+    json!({
+        "key": {"type": "STRING", "data": r.aggregate_id},
+        "value": {"type": "JSON", "data": r.payload.0},
+        "headers": [
+            {"name": "event_id", "value": b64(&r.event_id.to_string())},
+            {"name": "event_type", "value": b64(&r.event_type)},
+            {"name": "schema_version", "value": b64(&r.schema_version.to_string())},
+        ],
+    })
+}
+
+/// 发现 cluster_id（GET /v3/clusters，取第一个）
+pub async fn discover_cluster(client: &reqwest::Client, rest_url: &str) -> Result<String, String> {
+    let url = format!("{}/v3/clusters", rest_url.trim_end_matches('/'));
+    let resp = client
+        .get(&url)
+        .send()
+        .await
+        .map_err(|e| format!("clusters: {e}"))?;
+    if !resp.status().is_success() {
+        return Err(format!("clusters HTTP {}", resp.status()));
+    }
+    let body: Value = resp
+        .json()
+        .await
+        .map_err(|e| format!("clusters json: {e}"))?;
+    body["data"][0]["cluster_id"]
+        .as_str()
+        .map(|s| s.to_string())
+        .ok_or_else(|| "clusters: empty data".to_string())
+}
+
+/// 认领一批 → 逐条 produce → 标记。返回本批投递行数。
 ///
 /// 失败即回滚认领（行保持未投递），由调用方退避重试。
+/// 批内部分成功后失败 → 已投递行重投，消费端 event_id 幂等兜底。
 pub async fn relay_once(
     pool: &PgPool,
     client: &reqwest::Client,
     rest_url: &str,
+    cluster_id: &str,
     batch: i64,
 ) -> Result<usize, String> {
     let mut tx = pool.begin().await.map_err(|e| format!("begin: {e}"))?;
@@ -135,23 +164,25 @@ pub async fn relay_once(
     for r in &rows {
         groups.entry(r.aggregate_type.as_str()).or_default().push(r);
     }
+    let base = rest_url.trim_end_matches('/');
     for (agg, group) in &groups {
         let topic = topic_for(agg);
-        let url = format!("{}/topics/{}", rest_url.trim_end_matches('/'), topic);
-        let owned: Vec<OutboxRow> = group.iter().map(|r| (*r).clone()).collect();
-        let resp = client
-            .post(&url)
-            .header("Content-Type", "application/vnd.kafka.json.v2+json")
-            .json(&produce_body(&owned))
-            .send()
-            .await
-            .map_err(|e| format!("produce {topic}: {e}"))?;
-        if !resp.status().is_success() {
-            let status = resp.status();
-            let body = resp.text().await.unwrap_or_default();
-            // 回滚认领: 行保持未投递, 下轮重试
-            let _ = tx.rollback().await;
-            return Err(format!("produce {topic} HTTP {status}: {body}"));
+        let url = format!("{base}/v3/clusters/{cluster_id}/topics/{topic}/records");
+        for r in group {
+            let resp = client
+                .post(&url)
+                .header("Content-Type", "application/json")
+                .json(&record_body(r))
+                .send()
+                .await
+                .map_err(|e| format!("produce {topic}: {e}"))?;
+            if !resp.status().is_success() {
+                let status = resp.status();
+                let body = resp.text().await.unwrap_or_default();
+                // 回滚认领: 行保持未投递, 下轮重试
+                let _ = tx.rollback().await;
+                return Err(format!("produce {topic} HTTP {status}: {body}"));
+            }
         }
     }
 
@@ -184,17 +215,35 @@ pub async fn run_relay_loop(pool: PgPool) {
         .timeout(Duration::from_secs(15))
         .build()
         .expect("reqwest client build");
+    // cluster_id 启动时发现；失败则每轮重试发现（proxy 可能晚于 worker 就绪）
+    let mut cluster: Option<String> = None;
     info!(
         poll_secs = cfg.poll_secs,
         batch = cfg.batch,
-        "outbox relay started (REST Proxy v2 produce)"
+        "outbox relay started (REST Proxy v3 produce)"
     );
     loop {
-        match relay_once(&pool, &client, &base, cfg.batch).await {
+        if cluster.is_none() {
+            match discover_cluster(&client, &base).await {
+                Ok(c) => {
+                    info!(cluster_id = %c, "outbox relay cluster discovered");
+                    cluster = Some(c);
+                }
+                Err(e) => {
+                    warn!(error = %e, "outbox relay cluster discovery failed, will retry");
+                    tokio::time::sleep(Duration::from_secs(cfg.poll_secs)).await;
+                    continue;
+                }
+            }
+        }
+        let cid = cluster.clone().expect("cluster discovered above");
+        match relay_once(&pool, &client, &base, &cid, cfg.batch).await {
             Ok(0) => {}
             Ok(n) => info!(delivered = n, "outbox relay batch delivered"),
             Err(e) => {
                 error!(error = %e, "outbox relay batch failed (rows stay unprocessed, will retry)");
+                // cluster 可能已变（proxy 重启）: 下轮重新发现
+                cluster = None;
                 // 失败退避: 额外睡一个间隔, 避免打爆不可用的 proxy
                 tokio::time::sleep(Duration::from_secs(cfg.poll_secs)).await;
             }
@@ -219,6 +268,13 @@ mod tests {
         }
     }
 
+    fn unb64(v: &Value) -> String {
+        let bytes = base64::engine::general_purpose::STANDARD
+            .decode(v.as_str().unwrap())
+            .unwrap();
+        String::from_utf8(bytes).unwrap()
+    }
+
     #[test]
     fn topic_routing_matches_event_router() {
         assert_eq!(topic_for("task"), "cats.outbox.task");
@@ -226,24 +282,25 @@ mod tests {
     }
 
     #[test]
-    fn produce_body_matches_event_router_wire_shape() {
+    fn record_body_matches_event_router_wire_shape() {
         let r = row(7, "task", "task.created");
-        let body = produce_body(&[r.clone()]);
-        let rec = &body["records"][0];
-        // key = aggregate_id（同聚合有序）
-        assert_eq!(rec["key"], "task-7");
-        // value = payload 展开, 不是整行 envelope
-        assert_eq!(rec["value"]["task_id"], "task-7");
-        assert!(rec["value"].get("aggregate_type").is_none());
-        // headers: event_id / event_type / schema_version（字符串值）
-        let headers = rec["headers"].as_array().unwrap();
+        let body = record_body(&r);
+        // key = aggregate_id（同聚合有序），v3 STRING 类型
+        assert_eq!(body["key"]["type"], "STRING");
+        assert_eq!(body["key"]["data"], "task-7");
+        // value = payload 展开（JSON）, 不是整行 envelope
+        assert_eq!(body["value"]["type"], "JSON");
+        assert_eq!(body["value"]["data"]["task_id"], "task-7");
+        assert!(body["value"]["data"].get("aggregate_type").is_none());
+        // headers: event_id / event_type / schema_version（v3 base64 值）
+        let headers = body["headers"].as_array().unwrap();
         assert_eq!(headers.len(), 3);
-        assert_eq!(headers[0]["key"], "event_id");
-        assert_eq!(headers[0]["value"], r.event_id.to_string());
-        assert_eq!(headers[1]["key"], "event_type");
-        assert_eq!(headers[1]["value"], "task.created");
-        assert_eq!(headers[2]["key"], "schema_version");
-        assert_eq!(headers[2]["value"], "1");
+        assert_eq!(headers[0]["name"], "event_id");
+        assert_eq!(unb64(&headers[0]["value"]), r.event_id.to_string());
+        assert_eq!(headers[1]["name"], "event_type");
+        assert_eq!(unb64(&headers[1]["value"]), "task.created");
+        assert_eq!(headers[2]["name"], "schema_version");
+        assert_eq!(unb64(&headers[2]["value"]), "1");
     }
 
     #[test]
