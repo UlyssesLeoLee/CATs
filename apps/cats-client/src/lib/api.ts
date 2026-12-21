@@ -5,7 +5,9 @@
 // 运行时分支:
 //   - Tauri 2.x desktop (window.__TAURI_INTERNALS__ 存在):
 //       调 invoke() → Rust command → cats-bff → 微服务
-//   - Web 浏览器 (Vercel / 普通浏览器 / 静态预览):
+//   - Web 浏览器 + 构建时注入 VITE_API_BASE (envoy 边缘公网 URL):
+//       真 HTTP → envoy(jwt_authn) → 微服务 (per CATs_Web真后端链路_v1.0)
+//   - Web 浏览器 (未注入 VITE_API_BASE 的静态预览):
 //       返回 web-mode 模拟值, 让 LoginPage / ProjectsPage / TranslatePage
 //       渲染出 "未连接后端" 的空状态, 不抛 ReferenceError.
 //
@@ -83,9 +85,151 @@ async function realInvoke(cmd: string, args?: unknown): Promise<unknown> {
   return realInvokeCache(cmd, args);
 }
 
+// ── Web 真后端模式（per ADR-15 + CATs_Web真后端链路_v1.0）──────────────
+// 构建时注入 VITE_API_BASE（envoy 边缘公网 URL）→ Web build 走真 HTTP；
+// Tauri 壳与未注入 VITE_API_BASE 的 build 行为完全不变。
+const API_BASE: string | undefined = (
+  import.meta.env.VITE_API_BASE as string | undefined
+)?.replace(/\/+$/, "");
+
+function useHttp(): boolean {
+  return !isTauri() && !!API_BASE;
+}
+
+const TOKEN_KEY = "cats_access_token";
+const USER_KEY = "cats_user_id";
+// MVP 演示工作区: 固定 UUID。projects.workspace_id 无 FK 约束
+// (per project-service migrations/20260920_0001_init.sql)，M1 接真工作区管理。
+const DEMO_WORKSPACE_ID = "00000000-0000-4000-8000-000000000001";
+
+async function http<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const headers: Record<string, string> = { "Content-Type": "application/json" };
+  const tok = localStorage.getItem(TOKEN_KEY);
+  if (tok) headers["Authorization"] = "Bearer " + tok;
+  const res = await fetch(API_BASE + path, {
+    method,
+    headers,
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  if (!res.ok) {
+    let msg = "HTTP " + res.status;
+    try {
+      const j = await res.json();
+      msg = j.message ?? j.error ?? msg;
+    } catch {
+      /* 非 JSON 错误体 */
+    }
+    throw new Error(msg);
+  }
+  return (res.status === 204 ? undefined : await res.json()) as T;
+}
+
+// 上游真实 DTO（per project-service / task-service models.rs）
+interface RealProjectItem {
+  id: string;
+  name: string;
+  source_lang: string;
+  target_lang: string;
+  status: string;
+}
+interface RealTaskView {
+  id: string;
+  project_id: string;
+  task_type: string;
+  status: string;
+  input_payload?: { source_text?: string } | null;
+  updated_at: string;
+}
+
+function toUiProject(p: RealProjectItem): Project {
+  return { id: p.id, name: p.name, source_lang: p.source_lang, target_lang: p.target_lang, status: p.status };
+}
+function toLocalTask(t: RealTaskView): LocalTask {
+  return {
+    task_id: t.id,
+    project_id: t.project_id,
+    status: t.status,
+    source_text: t.input_payload?.source_text ?? "",
+    updated_at: t.updated_at,
+  };
+}
+
+async function httpInvoke<T>(cmd: string, args?: unknown): Promise<T> {
+  // 切片 D 的命令把 payload 包在 { args } 里（见下方导出函数），这里解包
+  const a: Record<string, unknown> =
+    (args as Record<string, unknown>)?.args as Record<string, unknown> ??
+    ((args as Record<string, unknown>) ?? {});
+  switch (cmd) {
+    case "auth_login": {
+      const r = await http<{
+        access_token: string;
+        refresh_token: string;
+        expires_in: number;
+        user_id: string;
+      }>("POST", "/v1/auth/login", { username: a.username, password: a.password });
+      localStorage.setItem(TOKEN_KEY, r.access_token);
+      localStorage.setItem(USER_KEY, r.user_id);
+      return {
+        user_id: r.user_id,
+        roles: ["User"],
+        access_token_expires_at: new Date(Date.now() + r.expires_in * 1000).toISOString(),
+      } as T;
+    }
+    case "list_projects": {
+      const r = await http<{ items: RealProjectItem[]; total: number }>(
+        "GET", "/v1/projects?page=1&page_size=100",
+      );
+      return { projects: r.items.map(toUiProject), total: r.total } as T;
+    }
+    case "create_project": {
+      const ownerId = localStorage.getItem(USER_KEY);
+      if (!ownerId) throw new Error("未登录（无 user_id），请先登录");
+      const r = await http<RealProjectItem>("POST", "/v1/projects", {
+        workspace_id: DEMO_WORKSPACE_ID,
+        name: a.name,
+        source_lang: a.source_lang ?? "zh",
+        target_lang: a.target_lang ?? "en",
+        owner_user_id: ownerId,
+      });
+      return toUiProject(r) as T;
+    }
+    case "dispatch_translation_task": {
+      const r = await http<RealTaskView>("POST", "/v1/tasks", {
+        project_id: a.project_id,
+        task_type: "translate",
+        input_payload: {
+          source_text: a.source_text ?? "",
+          media_type: a.media_type ?? "text",
+          file_id: a.file_id ?? null,
+        },
+      });
+      return { task_id: r.id, project_id: r.project_id, status: r.status } as T;
+    }
+    case "list_local_tasks": {
+      const q = a.project_id ? "&project_id=" + a.project_id : "";
+      const r = await http<{ items: RealTaskView[] }>(
+        "GET", "/v1/tasks?limit=" + (a.limit ?? 50) + q,
+      );
+      return { tasks: r.items.map(toLocalTask) } as T;
+    }
+    case "get_offline_status":
+      // Web 模式无离线队列（离线同步是 Tauri 壳专属能力）
+      return { online: true, queue_length: 0, last_sync_at: null, db_path: "(web http mode)" } as T;
+    case "list_local_glossary_entries":
+      // 术语库 MVP 仍是本地能力（glossary-service 待 M1）
+      return { entries: [] } as T;
+    default:
+      // 其余命令（TM/导出/设备/OAuth 等）Web MVP 阶段保持原 web-mode 行为
+      return webInvoke<T>(cmd, args);
+  }
+}
+
 async function invoke<T>(cmd: string, args?: unknown): Promise<T> {
   if (isTauri()) {
     return realInvoke(cmd, args) as Promise<T>;
+  }
+  if (useHttp()) {
+    return httpInvoke<T>(cmd, args);
   }
   return webInvoke<T>(cmd, args);
 }

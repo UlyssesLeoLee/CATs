@@ -51,7 +51,7 @@ async fn main() -> std::io::Result<()> {
         }
     };
 
-    // 后台调度循环: 每 30s 抢一批 pending → in_progress → completed/qa_blocked
+    // 后台调度循环: 每 30s 抢一批 pending → running → completed/failed
     let scheduler_pool = pool.clone();
     tokio::spawn(async move {
         scheduler::run_scheduler_loop(scheduler_pool).await;
