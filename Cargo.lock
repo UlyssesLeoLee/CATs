@@ -4327,9 +4327,11 @@ version = "0.1.0"
 dependencies = [
  "actix-web",
  "anyhow",
+ "base64 0.22.1",
  "cats-common",
  "cats-mock",
  "cats-rbac",
+ "reqwest",
  "serde",
  "serde_json",
  "sqlx 0.8.6",
