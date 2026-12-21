@@ -208,7 +208,7 @@ services:
     environment:
       RUST_LOG: info
       BIND_ADDR: 0.0.0.0:8080
-      DATABASE_URL: "postgres://postgres:***@postgres:5432/auth_db"
+      DATABASE_URL: "postgres://postgres:dev_only_local@postgres:5432/auth_db"
       # 2026-12-20 修正: 原本硬编码 dev 密钥，而 envoy 用 ${JWT_SECRET} 现算
       # base64url —— 操作者一旦设了 JWT_SECRET，auth 签的 token 就过不了 envoy
       # 验签（"Jwt verification fails"）。统一同源，缺省仍是 dev 演示值。
