@@ -27,10 +27,12 @@ data:
                         - name: cats_api
                           domains: ["*"]
                           routes:
-                            # 每条路由都显式剥离客户端自带的身份头。
-                            # 不能只依赖 jwt_authn 自带的清理：那个行为由 runtime
-                            # feature 控制，旧版本没有。缺了这一条，调用方自填
-                            # `X-Cats-Roles: Sponsor` 就会被下游当成 Sponsor。
+                            # 2026-12-21 修正（与 deploy/envoy-mvp.yaml 同步）：
+                            # router 阶段的 request_headers_to_remove 发生在 jwt_authn
+                            # 注入**之后**，单靠剥离会把 envoy 自己注入的身份头一并剥掉
+                            # → 下游一律 401。解法：同层「先剥离后添加」（envoy
+                            # header_parser.cc 保证此顺序）——保留剥离满足规则 16，
+                            # 再从验签后写入的 dynamic metadata 重注入可信身份。
                             - match: { prefix: "/v1/auth/" }
                               route: { cluster: auth_service }
                               request_headers_to_remove: ["x-cats-user-id", "x-cats-roles"]
@@ -44,24 +46,87 @@ data:
                             - match: { prefix: "/v1/users" }
                               route: { cluster: user_service }
                               request_headers_to_remove: ["x-cats-user-id", "x-cats-roles"]
+                              request_headers_to_add:
+                                - header:
+                                    key: x-cats-user-id
+                                    value: "%DYNAMIC_METADATA(envoy.filters.http.jwt_authn:cats_payload:sub)%"
+                                  append_action: OVERWRITE_IF_EXISTS_OR_ADD
+                                - header:
+                                    key: x-cats-roles
+                                    value: "%DYNAMIC_METADATA(envoy.filters.http.jwt_authn:cats_payload:roles_csv)%"
+                                  append_action: OVERWRITE_IF_EXISTS_OR_ADD
                             - match: { prefix: "/v1/projects" }
                               route: { cluster: project_service }
                               request_headers_to_remove: ["x-cats-user-id", "x-cats-roles"]
+                              request_headers_to_add:
+                                - header:
+                                    key: x-cats-user-id
+                                    value: "%DYNAMIC_METADATA(envoy.filters.http.jwt_authn:cats_payload:sub)%"
+                                  append_action: OVERWRITE_IF_EXISTS_OR_ADD
+                                - header:
+                                    key: x-cats-roles
+                                    value: "%DYNAMIC_METADATA(envoy.filters.http.jwt_authn:cats_payload:roles_csv)%"
+                                  append_action: OVERWRITE_IF_EXISTS_OR_ADD
                             - match: { prefix: "/v1/tasks" }
                               route: { cluster: task_service }
                               request_headers_to_remove: ["x-cats-user-id", "x-cats-roles"]
+                              request_headers_to_add:
+                                - header:
+                                    key: x-cats-user-id
+                                    value: "%DYNAMIC_METADATA(envoy.filters.http.jwt_authn:cats_payload:sub)%"
+                                  append_action: OVERWRITE_IF_EXISTS_OR_ADD
+                                - header:
+                                    key: x-cats-roles
+                                    value: "%DYNAMIC_METADATA(envoy.filters.http.jwt_authn:cats_payload:roles_csv)%"
+                                  append_action: OVERWRITE_IF_EXISTS_OR_ADD
                             - match: { prefix: "/v1/files" }
                               route: { cluster: file_service }
                               request_headers_to_remove: ["x-cats-user-id", "x-cats-roles"]
+                              request_headers_to_add:
+                                - header:
+                                    key: x-cats-user-id
+                                    value: "%DYNAMIC_METADATA(envoy.filters.http.jwt_authn:cats_payload:sub)%"
+                                  append_action: OVERWRITE_IF_EXISTS_OR_ADD
+                                - header:
+                                    key: x-cats-roles
+                                    value: "%DYNAMIC_METADATA(envoy.filters.http.jwt_authn:cats_payload:roles_csv)%"
+                                  append_action: OVERWRITE_IF_EXISTS_OR_ADD
                             - match: { prefix: "/v1/notifications" }
                               route: { cluster: notification_service }
                               request_headers_to_remove: ["x-cats-user-id", "x-cats-roles"]
+                              request_headers_to_add:
+                                - header:
+                                    key: x-cats-user-id
+                                    value: "%DYNAMIC_METADATA(envoy.filters.http.jwt_authn:cats_payload:sub)%"
+                                  append_action: OVERWRITE_IF_EXISTS_OR_ADD
+                                - header:
+                                    key: x-cats-roles
+                                    value: "%DYNAMIC_METADATA(envoy.filters.http.jwt_authn:cats_payload:roles_csv)%"
+                                  append_action: OVERWRITE_IF_EXISTS_OR_ADD
                             - match: { prefix: "/v1/reports" }
                               route: { cluster: report_service }
                               request_headers_to_remove: ["x-cats-user-id", "x-cats-roles"]
+                              request_headers_to_add:
+                                - header:
+                                    key: x-cats-user-id
+                                    value: "%DYNAMIC_METADATA(envoy.filters.http.jwt_authn:cats_payload:sub)%"
+                                  append_action: OVERWRITE_IF_EXISTS_OR_ADD
+                                - header:
+                                    key: x-cats-roles
+                                    value: "%DYNAMIC_METADATA(envoy.filters.http.jwt_authn:cats_payload:roles_csv)%"
+                                  append_action: OVERWRITE_IF_EXISTS_OR_ADD
                             - match: { prefix: "/v1/audit-logs" }
                               route: { cluster: audit_service }
                               request_headers_to_remove: ["x-cats-user-id", "x-cats-roles"]
+                              request_headers_to_add:
+                                - header:
+                                    key: x-cats-user-id
+                                    value: "%DYNAMIC_METADATA(envoy.filters.http.jwt_authn:cats_payload:sub)%"
+                                  append_action: OVERWRITE_IF_EXISTS_OR_ADD
+                                - header:
+                                    key: x-cats-roles
+                                    value: "%DYNAMIC_METADATA(envoy.filters.http.jwt_authn:cats_payload:roles_csv)%"
+                                  append_action: OVERWRITE_IF_EXISTS_OR_ADD
                             - match: { prefix: "/healthz" }
                               direct_response: { status: 200, body: { inline_string: "ok" } }
                               request_headers_to_remove: ["x-cats-user-id", "x-cats-roles"]
@@ -76,19 +141,20 @@ data:
                         typed_config:
                           "@type": type.googleapis.com/envoy.extensions.filters.http.jwt_authn.v3.JwtAuthentication
                           providers:
-                            - name: cats_auth
+                            # 2026-12-21 修正（与 envoy-mvp.yaml 同步）：providers 是
+                            # map<string, JwtProvider>，数组写法 envoy 启动即失败。
+                            cats_auth:
                               # 刻意不配 issuer / audiences：auth-service 签的 Claims
                               # 里没有 iss 也没有 aud，配上会让每个请求都被拒。
-                              jwks:
-                                inline_jwks:
-                                  keys:
-                                    - kty: oct
-                                      kid: cats-hs256
-                                      # 占位符：initContainer 用 cats-jwt-secret
-                                      # 里的 secret 现算 base64url 替换（见下方
-                                      # edge-config-init）。密钥不进版本库。
-                                      k: "__CATS_JWT_KEY_B64URL__"
+                              # 2026-12-21 修正：envoy 1.31 没有 jwks.inline_jwks 字段；
+                              # 本地 JWKS 走 local_jwks.inline_string（JWKS JSON 原文）。
+                              local_jwks:
+                                inline_string: |
+                                  {"keys":[{"kty":"oct","kid":"cats-hs256","alg":"HS256","k":"__CATS_JWT_KEY_B64URL__"}]}
                               forward: true
+                              # 验签成功的 payload 写入 dynamic metadata，供路由层
+                              # request_headers_to_add 重注入身份头（见 routes 注释）。
+                              payload_in_metadata: cats_payload
                               claim_to_headers:
                                 # sub 是字符串 → 原样拷贝
                                 - header_name: x-cats-user-id
@@ -103,7 +169,10 @@ data:
                             # 认证端点本身不能要求 JWT，否则无法登录
                             - match: { prefix: "/v1/auth/" }
                             - match: { prefix: "/v1/" }
-                              requires: any
+                              # 2026-12-21 修正：`requires: any` 不是合法 proto；
+                              # 单 provider 直接指名（JwtRequirement 在 requires 内层）。
+                              requires:
+                                provider_name: cats_auth
                       - name: envoy.filters.http.router
                         typed_config:
                           "@type": type.googleapis.com/envoy.extensions.filters.http.router.v3.Router

@@ -41,12 +41,15 @@ static_resources:
                           allow_headers: "authorization, content-type"
                           max_age: "3600"
                       routes:
-                        # 2026-12-20 修正: JWT 保护路由**不再**带 request_headers_to_remove。
-                        # router 阶段的剥离发生在 jwt_authn 注入之后，会把 envoy 自己注入的
-                        # x-cats-user-id/x-cats-roles 一并剥掉 → 下游一律 401。
-                        # 防伪造由 jwt_authn claim_to_headers 的 setCopy 覆盖语义保证
-                        # （客户端同名头会被验签后的 claim 值覆盖）。
-                        # /v1/auth/ 与 /healthz 仍保留剥离（它们不需要身份头）。
+                        # 2026-12-21 修正（规则 16 与可用性兼得）：
+                        # router 阶段的 request_headers_to_remove 发生在 jwt_authn 注入**之后**，
+                        # 单靠它会把 envoy 自己注入的身份头一并剥掉 → 下游一律 401。
+                        # 解法：同层「先剥离后添加」（envoy header_parser.cc 保证此顺序）——
+                        # 保留 request_headers_to_remove 剥掉客户端伪造头（满足规则 16），
+                        # 再用 request_headers_to_add 从 jwt_authn 验签后写入的 dynamic
+                        # metadata（payload_in_metadata: cats_payload）重新注入可信身份。
+                        # metadata 只可能来自验签成功的 JWT，客户端无法伪造。
+                        # /v1/auth/ 与 /healthz 不需要身份头，只剥离。
                         - match: { prefix: "/v1/auth/" }
                           route: { cluster: auth_service }
                           request_headers_to_remove: ["x-cats-user-id", "x-cats-roles"]
@@ -55,18 +58,88 @@ static_resources:
                         # auth-service 根本没注册 /v1/users，所有流量到那儿必 404。
                         - match: { prefix: "/v1/users" }
                           route: { cluster: user_service }
+                          request_headers_to_remove: ["x-cats-user-id", "x-cats-roles"]
+                          request_headers_to_add:
+                            - header:
+                                key: x-cats-user-id
+                                value: "%DYNAMIC_METADATA(envoy.filters.http.jwt_authn:cats_payload:sub)%"
+                              append_action: OVERWRITE_IF_EXISTS_OR_ADD
+                            - header:
+                                key: x-cats-roles
+                                value: "%DYNAMIC_METADATA(envoy.filters.http.jwt_authn:cats_payload:roles_csv)%"
+                              append_action: OVERWRITE_IF_EXISTS_OR_ADD
                         - match: { prefix: "/v1/projects" }
                           route: { cluster: project_service }
+                          request_headers_to_remove: ["x-cats-user-id", "x-cats-roles"]
+                          request_headers_to_add:
+                            - header:
+                                key: x-cats-user-id
+                                value: "%DYNAMIC_METADATA(envoy.filters.http.jwt_authn:cats_payload:sub)%"
+                              append_action: OVERWRITE_IF_EXISTS_OR_ADD
+                            - header:
+                                key: x-cats-roles
+                                value: "%DYNAMIC_METADATA(envoy.filters.http.jwt_authn:cats_payload:roles_csv)%"
+                              append_action: OVERWRITE_IF_EXISTS_OR_ADD
                         - match: { prefix: "/v1/tasks" }
                           route: { cluster: task_service }
+                          request_headers_to_remove: ["x-cats-user-id", "x-cats-roles"]
+                          request_headers_to_add:
+                            - header:
+                                key: x-cats-user-id
+                                value: "%DYNAMIC_METADATA(envoy.filters.http.jwt_authn:cats_payload:sub)%"
+                              append_action: OVERWRITE_IF_EXISTS_OR_ADD
+                            - header:
+                                key: x-cats-roles
+                                value: "%DYNAMIC_METADATA(envoy.filters.http.jwt_authn:cats_payload:roles_csv)%"
+                              append_action: OVERWRITE_IF_EXISTS_OR_ADD
                         - match: { prefix: "/v1/files" }
                           route: { cluster: file_service }
+                          request_headers_to_remove: ["x-cats-user-id", "x-cats-roles"]
+                          request_headers_to_add:
+                            - header:
+                                key: x-cats-user-id
+                                value: "%DYNAMIC_METADATA(envoy.filters.http.jwt_authn:cats_payload:sub)%"
+                              append_action: OVERWRITE_IF_EXISTS_OR_ADD
+                            - header:
+                                key: x-cats-roles
+                                value: "%DYNAMIC_METADATA(envoy.filters.http.jwt_authn:cats_payload:roles_csv)%"
+                              append_action: OVERWRITE_IF_EXISTS_OR_ADD
                         - match: { prefix: "/v1/notifications" }
                           route: { cluster: notification_service }
+                          request_headers_to_remove: ["x-cats-user-id", "x-cats-roles"]
+                          request_headers_to_add:
+                            - header:
+                                key: x-cats-user-id
+                                value: "%DYNAMIC_METADATA(envoy.filters.http.jwt_authn:cats_payload:sub)%"
+                              append_action: OVERWRITE_IF_EXISTS_OR_ADD
+                            - header:
+                                key: x-cats-roles
+                                value: "%DYNAMIC_METADATA(envoy.filters.http.jwt_authn:cats_payload:roles_csv)%"
+                              append_action: OVERWRITE_IF_EXISTS_OR_ADD
                         - match: { prefix: "/v1/reports" }
                           route: { cluster: report_service }
+                          request_headers_to_remove: ["x-cats-user-id", "x-cats-roles"]
+                          request_headers_to_add:
+                            - header:
+                                key: x-cats-user-id
+                                value: "%DYNAMIC_METADATA(envoy.filters.http.jwt_authn:cats_payload:sub)%"
+                              append_action: OVERWRITE_IF_EXISTS_OR_ADD
+                            - header:
+                                key: x-cats-roles
+                                value: "%DYNAMIC_METADATA(envoy.filters.http.jwt_authn:cats_payload:roles_csv)%"
+                              append_action: OVERWRITE_IF_EXISTS_OR_ADD
                         - match: { prefix: "/v1/audit-logs" }
                           route: { cluster: audit_service }
+                          request_headers_to_remove: ["x-cats-user-id", "x-cats-roles"]
+                          request_headers_to_add:
+                            - header:
+                                key: x-cats-user-id
+                                value: "%DYNAMIC_METADATA(envoy.filters.http.jwt_authn:cats_payload:sub)%"
+                              append_action: OVERWRITE_IF_EXISTS_OR_ADD
+                            - header:
+                                key: x-cats-roles
+                                value: "%DYNAMIC_METADATA(envoy.filters.http.jwt_authn:cats_payload:roles_csv)%"
+                              append_action: OVERWRITE_IF_EXISTS_OR_ADD
                         - match: { prefix: "/healthz" }
                           direct_response: { status: 200, body: { inline_string: "ok" } }
                           request_headers_to_remove: ["x-cats-user-id", "x-cats-roles"]
@@ -100,6 +173,9 @@ static_resources:
                             inline_string: |
                               {"keys":[{"kty":"oct","kid":"cats-hs256","alg":"HS256","k":"__CATS_JWT_KEY_B64URL__"}]}
                           forward: true
+                          # 验签成功的 payload 写入 dynamic metadata，供路由层
+                          # request_headers_to_add 用 %DYNAMIC_METADATA(...)% 重注入身份头。
+                          payload_in_metadata: cats_payload
                           claim_to_headers:
                             # sub 是字符串 → 原样拷贝。
                             - header_name: x-cats-user-id

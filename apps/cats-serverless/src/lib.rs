@@ -38,9 +38,11 @@ pub struct Claims {
     pub iat: i64,
     pub jti: String,
     pub token_type: String,
-    #[serde(default)]
+    // 与 auth-service 同形：未配置时**不序列化**（envoy jwt_authn 见到
+    // `"iss": null` 会报 "Jwt payload [iss] field is not a string" 拒签）。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub iss: Option<String>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub aud: Option<String>,
     pub roles: Vec<String>,
     pub roles_csv: String,
