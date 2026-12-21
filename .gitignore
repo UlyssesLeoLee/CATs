@@ -72,3 +72,7 @@ _gen-*.ps1
 
 tmp_*.ps1
 gen-*.ps1
+
+# === Hermes 本地代理环境（不入仓）===
+.hermes/
+skills-lock.json

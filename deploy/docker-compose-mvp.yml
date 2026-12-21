@@ -209,7 +209,10 @@ services:
       RUST_LOG: info
       BIND_ADDR: 0.0.0.0:8080
       DATABASE_URL: "postgres://postgres:dev_only_local@postgres:5432/auth_db"
-      JWT_SECRET: "dev-jwt-secret-rotate-in-prod"
+      # 2026-12-20 修正: 原本硬编码 dev 密钥，而 envoy 用 ${JWT_SECRET} 现算
+      # base64url —— 操作者一旦设了 JWT_SECRET，auth 签的 token 就过不了 envoy
+      # 验签（"Jwt verification fails"）。统一同源，缺省仍是 dev 演示值。
+      JWT_SECRET: "${JWT_SECRET:-dev-jwt-secret-rotate-in-prod}"
     ports:
       - "127.0.0.1:8081:8080"
     depends_on:
@@ -480,7 +483,8 @@ services:
       TRANSLATION_CORE_URL: "http://translation-core:50051"
       # 不设的话 principal.rs 任何带 Bearer 的请求都会返回
       # ServerMisconfigured("JWT_SECRET env var not set")
-      JWT_SECRET: "dev-jwt-secret-rotate-in-prod"
+      # 2026-12-20 修正: 与 auth-service / envoy 同源（见 auth-service 处注释）。
+      JWT_SECRET: "${JWT_SECRET:-dev-jwt-secret-rotate-in-prod}"
     ports:
       # 8081-8089 已被 8 个 core service 占满；BFF 另给 8091。
       # 原先与 ai-gateway 同为 8090，Docker 直接报 port is already allocated

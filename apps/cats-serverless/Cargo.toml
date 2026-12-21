@@ -1,0 +1,75 @@
+[package]
+name = "cats-serverless"
+version = "0.1.0"
+edition = "2021"
+description = "CATs MVP serverless API (Vercel Functions + Neon Postgres) — auth/project/task 契约与 crates/*-service 对齐"
+
+[lib]
+name = "cats_serverless"
+path = "src/lib.rs"
+
+[dependencies]
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
+vercel_runtime = "2"
+http = "1"
+http-body-util = "0.1"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+sqlx = { version = "=0.8.6", default-features = false, features = [
+    "runtime-tokio-rustls",
+    "postgres",
+    "uuid",
+    "chrono",
+    "json",
+    "macros",
+    "migrate",
+] }
+uuid = { version = "1", features = ["v4", "serde"] }
+chrono = { version = "0.4", features = ["serde"] }
+jsonwebtoken = "9"
+argon2 = "0.5"
+
+# 每个 handler 一个 bin（Vercel Rust runtime 要求；路由 = api/ 下文件路径）
+[[bin]]
+name = "healthz"
+path = "api/healthz.rs"
+
+[[bin]]
+name = "auth-login"
+path = "api/v1/auth/login.rs"
+
+[[bin]]
+name = "auth-refresh"
+path = "api/v1/auth/refresh.rs"
+
+[[bin]]
+name = "auth-logout"
+path = "api/v1/auth/logout.rs"
+
+[[bin]]
+name = "auth-me"
+path = "api/v1/auth/me.rs"
+
+[[bin]]
+name = "projects"
+path = "api/v1/projects.rs"
+
+[[bin]]
+name = "project-id"
+path = "api/v1/projects/[id].rs"
+
+[[bin]]
+name = "tasks"
+path = "api/v1/tasks.rs"
+
+[[bin]]
+name = "task-id"
+path = "api/v1/tasks/[id].rs"
+
+[profile.release]
+codegen-units = 1
+lto = "thin"
+opt-level = 3
+strip = true
+
+[workspace]
