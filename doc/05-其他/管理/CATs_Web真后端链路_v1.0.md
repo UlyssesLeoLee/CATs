@@ -77,3 +77,57 @@ vercel deploy --prod --yes
    后端不上 Vercel（per CATs-OPS-001 §边界）。
 4. Web 模式登录态存 localStorage（access_token）；refresh 流程 Web 端待接
    （Tauri 壳已有完整 JWT+refresh）。
+
+## 5. Serverless 化演进（2026-12-21，取代 §4.3 结论）
+
+用户定策：「PG 可以用 Neon，其他改造成适合 serverless 的模式」。落地：
+
+- **PG → Neon**: project `cats`（`still-dew-07425690`，`aws-us-east-2`，PG18，
+  0.25 CU scale-to-zero）。auth/project/task 三库已迁（migrations 按文件名序
+  执行 + admin argon2id 种子）。连接串仅存部署机 scratch，**不入仓**。
+  既有 Neon 项目 JiraLike 未动。
+- **API → Vercel 原生 Rust runtime**: `apps/cats-serverless/`（`vercel_runtime`
+  2.4.1，独立 workspace，9 端点：healthz + auth login/refresh/logout/me +
+  projects 列表/创建/详情/更新/删除 + tasks 同形）。JWT 验签与 CORS 下沉函数内；
+  Neon 用 **pooled** 连接串 + `OnceCell` 懒池。生产 `https://cats-api-lemon.vercel.app`
+  （`lidian727/cats-api`，iad1）。
+- **前端接线**: `VITE_API_BASE=https://cats-api-lemon.vercel.app/api` 重构建部署；
+  浏览器 admin 登录 → 真数据。注意 `npm run build` 会清空 `dist/.vercel`，
+  每次重构建后须重新 `vercel link --yes --project cats-client` 再 deploy。
+- **端到端实测通过**: login 200 / refresh 轮换 200 + 旧 refresh 401
+  `token_revoked` / me / logout / 项目 CRUD（DELETE 软删 archived）/ 任务
+  CRUD（含 outbox 同事务写入）/ OPTIONS 204 + ACAO `*` / 分页与枚举边界。
+- **坑**: JWT 的 `iss`/`aud` 不得序列化为 `null`（envoy jwt_authn 拒非字符串
+  claim）→ Claims 用 `skip_serializing_if`。
+- **仍留常驻**: translation-core gRPC(50051)、worker、Kafka+Debezium CDC 的
+  serverless 归属未定（长任务需常驻消费者；Neon `wal_level=logical`/复制槽
+  支持待验证）。§4.3「后端不上 Vercel」自此由本节取代：读写 API 已 serverless
+  上 Vercel，常驻服务仍走 k3s 路径。
+
+## 6. 本地 compose 栈排障记录（2026-12-21）
+
+公网隧道登录 500 的三层根因与修复（全部已实证）：
+
+1. **PG 卷口令与 compose 声明不一致**: pg_hba loopback=trust 掩盖了不匹配
+   （socket psql「能连」是假象）。`ALTER USER postgres PASSWORD` 对齐 compose
+   声明值（**未删卷、未重建 PG**）；验证走 TCP + `deploy_default` 网络。
+2. **脱敏占位符入仓**: `0225820` 误将 auth-service `DATABASE_URL` 的口令写成
+   字面 `***`（工具脱敏所致），重建容器后 SCRAM 必败。`288d19c` 还原。
+   教训：改含口令行用拼接字符串写盘并 grep 验证无 `***`。
+3. **worker 状态字面量违约**: `in_progress`/`qa_blocked` 不在
+   `tasks_status_check`（pending|running|completed|failed|cancelled）内，
+   claim 一执行即失败。`62317b2` 对齐 running/failed（psql 事务内实证 +
+   24 单测全过）。
+
+重建配方：`docker compose -f deploy/docker-compose-mvp.yml -f <scratch
+override> up -d --no-deps auth-service`（JWT_SECRET 从运行中 envoy env 取，
+仅内存）。宿主 8081 被 star-api-rest 占、8082 亦占 → auth 直连映射 8093
+（override `ports: !override`，**不入仓**；栈内 envoy 走 docker 网络不受影响）。
+
+envoy 身份头终案（规则 16 与可用性兼得）：路由级保留
+`request_headers_to_remove: [x-cats-user-id, x-cats-roles]`，同层
+`request_headers_to_add` 从验签后 dynamic metadata（`cats_payload`）重注入
+`sub`/`roles_csv`（先 remove 后 add、空值不 add）。compose 与 k3s 两份配置同步。
+
+终测：login 200 / projects·tasks 真数据 200 / 无 JWT+伪造 Sponsor 401 /
+带 JWT 伪造 Admin·user-id 头被验签值覆盖（200）。
