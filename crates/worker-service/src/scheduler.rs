@@ -36,8 +36,7 @@ const COMPLETE_SQL: &str =
     r#"UPDATE tasks SET status = 'completed', updated_at = now() WHERE id = $1"#;
 
 /// 派发失败回写: → failed
-const FAILED_SQL: &str =
-    r#"UPDATE tasks SET status = 'failed', updated_at = now() WHERE id = $1"#;
+const FAILED_SQL: &str = r#"UPDATE tasks SET status = 'failed', updated_at = now() WHERE id = $1"#;
 
 pub async fn run_scheduler_loop(pool: PgPool) {
     info!("worker-service scheduler started");
@@ -95,9 +94,7 @@ async fn mark_failed(pool: &PgPool, task_id: Uuid) -> Result<(), CatsError> {
         .bind(task_id)
         .execute(pool)
         .await
-        .map_err(|e| {
-            CatsError::business(ErrorCode::InternalError, format!("mark failed: {e}"))
-        })?;
+        .map_err(|e| CatsError::business(ErrorCode::InternalError, format!("mark failed: {e}")))?;
     Ok(())
 }
 
