@@ -73,12 +73,17 @@ pub struct ListResult {
 /// `input_payload` 与 `output_payload` 用 `Json<T>` 包裹, sqlx 自动序列化/反序列化
 ///
 /// 返回新建的 task, 由 DB 默认填充 id / created_at / updated_at / status=pending
+///
+/// T-42 写侧接线 (2026-12-21): 业务行与 outbox_event 在**同一事务**落库
+/// (per CATs_Debezium_outbox集成_v1.0 §1 outbox 语义; 信封形状对齐
+/// apps/cats-serverless/src/lib.rs `task_create` 已生产验证的写法)。
 pub async fn create(
     pool: &PgPool,
     project_id: Uuid,
     task_type: TaskType,
     input_payload: Json<serde_json::Value>,
 ) -> Result<Task> {
+    let mut tx = pool.begin().await.context("create task begin tx failed")?;
     let row: Task = sqlx::query_as::<_, Task>(
         r#"
         INSERT INTO tasks (project_id, task_type, input_payload)
@@ -90,10 +95,43 @@ pub async fn create(
     .bind(project_id)
     .bind(task_type.as_str())
     .bind(input_payload)
-    .fetch_one(pool)
+    .fetch_one(&mut *tx)
     .await
     .context("create task insert failed")?;
+    sqlx::query(
+        r#"
+        INSERT INTO outbox_event (aggregate_type, aggregate_id, event_type, payload, schema_version)
+        VALUES ('task', $1, 'task.created', $2, 1)
+        "#,
+    )
+    .bind(row.id.to_string())
+    .bind(Json(outbox_created_payload(&row)))
+    .execute(&mut *tx)
+    .await
+    .context("create task outbox insert failed")?;
+    tx.commit().await.context("create task commit failed")?;
     Ok(row)
+}
+
+/// outbox `task.created` 事件 payload (与 serverless task_create 逐字段一致)
+fn outbox_created_payload(t: &Task) -> serde_json::Value {
+    serde_json::json!({
+        "task_id": t.id.to_string(),
+        "project_id": t.project_id.to_string(),
+        "task_type": t.task_type,
+        "status": "pending",
+    })
+}
+
+/// outbox `task.status_changed` 事件 payload (更新后的权威行投影)
+fn outbox_status_payload(t: &Task) -> serde_json::Value {
+    serde_json::json!({
+        "task_id": t.id.to_string(),
+        "project_id": t.project_id.to_string(),
+        "task_type": t.task_type,
+        "status": t.status,
+        "progress": t.progress,
+    })
 }
 
 /// 按 id 查 task (per GET /v1/tasks/{id})
@@ -194,6 +232,10 @@ pub async fn update_status(
         None
     };
 
+    let mut tx = pool
+        .begin()
+        .await
+        .context("update_status begin tx failed")?;
     let row: Option<Task> = sqlx::query_as::<_, Task>(
         r#"
         UPDATE tasks
@@ -216,15 +258,75 @@ pub async fn update_status(
     .bind(output_payload)
     .bind(started_at)
     .bind(completed_at)
-    .fetch_optional(pool)
+    .fetch_optional(&mut *tx)
     .await
     .context("update_status failed")?;
+    // T-42 写侧接线: 状态真的变了才发事件 (None = 404/终态拒绝, 无事件)
+    if let Some(t) = &row {
+        sqlx::query(
+            r#"
+            INSERT INTO outbox_event (aggregate_type, aggregate_id, event_type, payload, schema_version)
+            VALUES ('task', $1, 'task.status_changed', $2, 1)
+            "#,
+        )
+        .bind(t.id.to_string())
+        .bind(Json(outbox_status_payload(t)))
+        .execute(&mut *tx)
+        .await
+        .context("update_status outbox insert failed")?;
+    }
+    tx.commit().await.context("update_status commit failed")?;
     Ok(row)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn sample_task() -> Task {
+        Task {
+            id: Uuid::new_v4(),
+            project_id: Uuid::new_v4(),
+            task_type: "translate".to_string(),
+            status: "pending".to_string(),
+            input_payload: Json(serde_json::json!({})),
+            output_payload: Json(serde_json::json!({})),
+            progress: 0,
+            error_message: None,
+            created_at: Utc::now(),
+            updated_at: Utc::now(),
+            started_at: None,
+            completed_at: None,
+        }
+    }
+
+    #[test]
+    fn outbox_created_payload_matches_serverless_envelope() {
+        // 信封契约钉死: 与 apps/cats-serverless/src/lib.rs task_create 逐字段一致
+        let t = sample_task();
+        let p = outbox_created_payload(&t);
+        assert_eq!(p["task_id"], t.id.to_string());
+        assert_eq!(p["project_id"], t.project_id.to_string());
+        assert_eq!(p["task_type"], "translate");
+        assert_eq!(p["status"], "pending");
+        assert_eq!(p.as_object().unwrap().len(), 4, "created 信封恰好 4 字段");
+    }
+
+    #[test]
+    fn outbox_status_payload_projects_updated_row() {
+        let mut t = sample_task();
+        t.status = "running".to_string();
+        t.progress = 42;
+        let p = outbox_status_payload(&t);
+        assert_eq!(p["status"], "running");
+        assert_eq!(p["progress"], 42);
+        assert_eq!(p["task_id"], t.id.to_string());
+        assert_eq!(
+            p.as_object().unwrap().len(),
+            5,
+            "status_changed 信封恰好 5 字段"
+        );
+    }
 
     #[test]
     fn list_filter_normalized_clamps_limit() {
