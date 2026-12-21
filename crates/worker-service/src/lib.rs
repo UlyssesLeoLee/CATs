@@ -7,6 +7,7 @@
 //! 真实翻译委托 translation-core 留 Sprint 3（见 `scheduler` 模块说明）。
 
 pub mod handlers;
+pub mod outbox_relay;
 pub mod scheduler;
 pub mod state;
 

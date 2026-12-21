@@ -57,6 +57,13 @@ async fn main() -> std::io::Result<()> {
         scheduler::run_scheduler_loop(scheduler_pool).await;
     });
 
+    // outbox 轮询 relay (归属方案 v1.0 §4 P2): KAFKA_REST_URL 未设时降级 no-op,
+    // 不影响调度循环 (与 audit/notification consumer 同款约定)
+    let relay_pool = pool.clone();
+    tokio::spawn(async move {
+        worker_service::outbox_relay::run_relay_loop(relay_pool).await;
+    });
+
     let app_state = web::Data::new(AppState::new(pool.clone()));
     let pool_data = web::Data::new(pool);
 

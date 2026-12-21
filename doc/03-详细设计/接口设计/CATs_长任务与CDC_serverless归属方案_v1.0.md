@@ -125,6 +125,33 @@ vercel.com/docs/schedules/cron-jobs/usage-and-pricing（2026-12-21 抓取）。
 
 ---
 
+## 7. 实施记录（2026-12-21，用户授权「按照推荐即可」代拍板 D1–D3 = 推荐 A）
+
+> 本节取代 §6 中「P1/P2 代码未动，待拍板」的状态描述。归属决策经用户概括授权
+> （「按照推荐即可」）按推荐 A 定案；正式追认仍留审批栏。
+
+- **P1 已实施**（`feat/outbox-relay`）：`crates/task-service/src/db.rs` 的 `create` /
+  `update_status` 改为事务包裹，同事务写 `outbox_event`（`task.created` /
+  `task.status_changed`，信封与 `apps/cats-serverless` 已生产验证写法逐字段对齐；
+  状态未变/终态拒绝不发事件）。新增信封单元测试 2 条。
+- **P2 已实施**（同分支）：`crates/worker-service/src/outbox_relay.rs` 轮询 relay——
+  传输选 **Kafka REST Proxy v2 HTTP produce**（与 audit/notification consumer 既定
+  集成模式一致，不引 rdkafka，规避 cmake/librdkafka 负担）；`KAFKA_REST_URL` 未设
+  降级 30s no-op（同消费端约定）；wire 形状与 EventRouter 逐字段对齐
+  （topic `cats.outbox.<aggregate_type>`、key=aggregate_id、value=payload 展开、
+  headers=event_id/event_type/schema_version），下游消费者无感切换生产者。
+  认领语义：事务内 `FOR UPDATE SKIP LOCKED` → produce → 标记 `processed_at` →
+  commit；produce 失败回滚重试，崩溃重投靠消费端 event_id 幂等（at-least-once）。
+- **迁移**：`crates/task-service/migrations/20261221_0002_outbox_processed_at.sql`
+  追加可空 `processed_at` 列 + 未投递部分索引（additive，Debezium EventRouter 不读
+  此列，两路径可共存；不用 id 游标——BIGSERIAL 分配序 ≠ 提交序会漏行）。
+  已应用本地 task_db 与 Neon task_db。
+- **验证**：`cargo test -p task-service -p worker-service`（rustc 1.98.0，与 CI 同版）
+  **85 passed / 0 failed / 6 ignored / 0 warnings**（含 relay 路由/wire 形状单测 3 条）。
+  运行时 e2e 见 PR 描述（Linux 容器内真 worker 二进制 → REST Proxy → Kafka topic
+  `cats.outbox.task` → console-consumer 断言 key/value/headers + processed_at 标记）。
+- **D3 登记**：translation-core gRPC 常驻边界维持 §3 结论，本分支不动。
+
 ## 审批栏
 
 | 角色 | 审批 | 日期 |
@@ -138,3 +165,4 @@ vercel.com/docs/schedules/cron-jobs/usage-and-pricing（2026-12-21 抓取）。
 | 版本 | 日期 | 修订人 | 内容 |
 |------|------|--------|------|
 | v1.0 | 2026-12-21 | Hermes 代签 per DEC-008 | 首版提案：约束查证 + 三选项 + 推荐 A + 分阶段计划 |
+| v1.0 | 2026-12-21 | Hermes 代签 per DEC-008 | §7 实施记录：用户授权按推荐定案，P1/P2 落地（outbox 写侧 + REST Proxy relay），85 测试绿 |
